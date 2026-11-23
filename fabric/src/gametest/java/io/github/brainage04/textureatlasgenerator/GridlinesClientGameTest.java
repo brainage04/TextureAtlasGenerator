@@ -68,8 +68,8 @@ public final class GridlinesClientGameTest implements FabricClientGameTest {
 
     /**
      * The screen's own layout rules, read off the widgets the game placed: the first row's five controls are
-     * separated by one gap, the two right-hand buttons end on the same edge, and the second row starts on the
-     * first row's left edge.
+     * separated by one gap, the two right-hand buttons start and end on the same edges, and the second row
+     * starts on the first row's left edge.
      */
     private static void assertControlsShareOneColumn(ClientGameTestContext context) {
         context.runOnClient(
@@ -101,6 +101,10 @@ public final class GridlinesClientGameTest implements FabricClientGameTest {
                     if (atlasRight != glintRight) {
                         throw new AssertionError(
                                 "Right-hand buttons end at " + atlasRight + " and " + glintRight + " px");
+                    }
+                    if (exportAtlas.getX() != exportGlint.getX()) {
+                        throw new AssertionError("Right-hand buttons start at " + exportAtlas.getX()
+                                + " and " + exportGlint.getX() + " px");
                     }
                     AbstractWidget search = widgets.get(5);
                     if (search.getX() != firstRow.getFirst().getX()) {

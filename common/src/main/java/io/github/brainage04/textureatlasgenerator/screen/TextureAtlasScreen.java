@@ -38,8 +38,8 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
     private static final int PREVIEW_ITEM_SIZE = 32;
     private static final int COLUMN_MARGIN = 12;
     private static final int MAX_COLUMN_WIDTH = 520;
+    // Both right-hand buttons are this wide, so their left edges line up as well as their right edges.
     private static final int EXPORT_WIDTH = 111;
-    private static final int GLINT_WIDTH = 100;
     private static final int SIZE_BOX_WIDTH = 50;
     private static final int STEP_BUTTON_WIDTH = 20;
     private static final int FOOTER_BOTTOM_MARGIN = 18;
@@ -163,7 +163,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
                 font,
                 left,
                 SECOND_ROW_Y,
-                columnWidth - GLINT_WIDTH - CONTROL_GAP,
+                columnWidth - EXPORT_WIDTH - CONTROL_GAP,
                 CONTROL_HEIGHT,
                 Component.literal("Search atlas items")
         ));
@@ -173,7 +173,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
         glintButton = addRenderableWidget(Button.builder(
                 Component.literal("Export glint"),
                 button -> exportGlint()
-        ).bounds(right - GLINT_WIDTH, SECOND_ROW_Y, GLINT_WIDTH, CONTROL_HEIGHT)
+        ).bounds(right - EXPORT_WIDTH, SECOND_ROW_Y, EXPORT_WIDTH, CONTROL_HEIGHT)
                 .tooltip(Tooltip.create(Component.literal("Exports one cell of the 82.5 s enchantment glint loop, at the pixel size above, "
                         + "as an animated WebP to draw over icons.")))
                 .build());
