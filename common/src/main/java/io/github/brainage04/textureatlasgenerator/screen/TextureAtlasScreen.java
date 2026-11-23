@@ -42,7 +42,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
     private static final int GLINT_WIDTH = 100;
     private static final int SIZE_BOX_WIDTH = 50;
     private static final int STEP_BUTTON_WIDTH = 20;
-    private static final int FOOTER_BOTTOM_MARGIN = 10;
+    private static final int FOOTER_BOTTOM_MARGIN = 18;
     private static final int FOOTER_LINES = 3;
 
     private final Screen parent;
