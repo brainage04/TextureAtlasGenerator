@@ -27,9 +27,23 @@ import java.util.Locale;
 
 public final class TextureAtlasScreen extends Screen implements AtlasExporter.Listener {
     private static final int CONTROL_HEIGHT = 20;
+    private static final int CONTROL_GAP = 6;
+    private static final int SECTION_GAP = 8;
+    private static final int LINE_HEIGHT = 10;
+    private static final int TITLE_Y = 14;
+    private static final int CONTROLS_Y = 32;
+    private static final int SECOND_ROW_Y = CONTROLS_Y + CONTROL_HEIGHT + CONTROL_GAP;
+    private static final int PREVIEW_TOP = SECOND_ROW_Y + CONTROL_HEIGHT + SECTION_GAP;
     private static final int PREVIEW_CELL = 36;
     private static final int PREVIEW_ITEM_SIZE = 32;
-    private static final int PREVIEW_TOP = 90;
+    private static final int COLUMN_MARGIN = 12;
+    private static final int MAX_COLUMN_WIDTH = 520;
+    private static final int EXPORT_WIDTH = 111;
+    private static final int GLINT_WIDTH = 100;
+    private static final int SIZE_BOX_WIDTH = 50;
+    private static final int STEP_BUTTON_WIDTH = 20;
+    private static final int FOOTER_BOTTOM_MARGIN = 10;
+    private static final int FOOTER_LINES = 3;
 
     private final Screen parent;
 
@@ -90,10 +104,13 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
         if (preview == null) {
             preview = new AtlasPreview(Minecraft.getInstance());
         }
-        int left = Math.max(12, width / 2 - 260);
-        int controlsWidth = Math.min(520, width - 24);
-        int typeWidth = Math.max(96, controlsWidth - 215);
-        int controlsY = 34;
+        int left = columnLeft();
+        int columnWidth = columnWidth();
+        int right = left + columnWidth;
+
+        int trailingWidth =
+                EXPORT_WIDTH + STEP_BUTTON_WIDTH * 2 + SIZE_BOX_WIDTH + CONTROL_GAP * 4;
+        int typeWidth = Math.max(96, columnWidth - trailingWidth);
 
         atlasButton = addRenderableWidget(CycleButton.builder(
                         kind -> Component.literal(kind.displayName()),
@@ -102,7 +119,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
                 .withValues(List.of(AtlasKind.values()))
                 .create(
                         left,
-                        controlsY,
+                        CONTROLS_Y,
                         typeWidth,
                         CONTROL_HEIGHT,
                         Component.literal("Atlas"),
@@ -113,16 +130,16 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
                         }
                 ));
 
-        int sizeX = left + typeWidth + 6;
+        int sizeX = left + typeWidth + CONTROL_GAP;
         decreaseSizeButton = addRenderableWidget(Button.builder(
                 Component.literal("−"),
                 button -> setPixelSize(Math.max(1, pixelSize / 2))
-        ).bounds(sizeX, controlsY, 20, CONTROL_HEIGHT).build());
+        ).bounds(sizeX, CONTROLS_Y, STEP_BUTTON_WIDTH, CONTROL_HEIGHT).build());
         sizeBox = addRenderableWidget(new EditBox(
                 font,
-                sizeX + 22,
-                controlsY,
-                50,
+                sizeX + STEP_BUTTON_WIDTH + CONTROL_GAP,
+                CONTROLS_Y,
+                SIZE_BOX_WIDTH,
                 CONTROL_HEIGHT,
                 Component.literal("Pixel size")
         ));
@@ -132,19 +149,21 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
         increaseSizeButton = addRenderableWidget(Button.builder(
                 Component.literal("+"),
                 button -> setPixelSize(pixelSize * 2)
-        ).bounds(sizeX + 74, controlsY, 20, CONTROL_HEIGHT).build());
+        ).bounds(
+                sizeBox.getX() + SIZE_BOX_WIDTH + CONTROL_GAP,
+                CONTROLS_Y,
+                STEP_BUTTON_WIDTH,
+                CONTROL_HEIGHT).build());
         exportButton = addRenderableWidget(Button.builder(
                 Component.literal("Export atlas"),
                 button -> export()
-        ).bounds(sizeX + 98, controlsY, 111, CONTROL_HEIGHT).build());
+        ).bounds(right - EXPORT_WIDTH, CONTROLS_Y, EXPORT_WIDTH, CONTROL_HEIGHT).build());
 
-        int secondRowY = controlsY + 26;
-        int glintWidth = 100;
         searchBox = addRenderableWidget(new EditBox(
                 font,
                 left,
-                secondRowY,
-                controlsWidth - glintWidth - 6,
+                SECOND_ROW_Y,
+                columnWidth - GLINT_WIDTH - CONTROL_GAP,
                 CONTROL_HEIGHT,
                 Component.literal("Search atlas items")
         ));
@@ -154,7 +173,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
         glintButton = addRenderableWidget(Button.builder(
                 Component.literal("Export glint"),
                 button -> exportGlint()
-        ).bounds(left + controlsWidth - glintWidth, secondRowY, glintWidth, CONTROL_HEIGHT)
+        ).bounds(right - GLINT_WIDTH, SECOND_ROW_Y, GLINT_WIDTH, CONTROL_HEIGHT)
                 .tooltip(Tooltip.create(Component.literal("Exports one cell of the 82.5 s enchantment glint loop, at the pixel size above, "
                         + "as an animated WebP to draw over icons.")))
                 .build());
@@ -174,6 +193,14 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
             glintExportOnOpen = 0;
             exportGlint();
         }
+    }
+
+    private int columnWidth() {
+        return Math.min(MAX_COLUMN_WIDTH, width - COLUMN_MARGIN * 2);
+    }
+
+    private int columnLeft() {
+        return (width - columnWidth()) / 2;
     }
 
     private void reloadCatalog() {
@@ -295,25 +322,26 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
         extractTransparentBackground(graphics);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
 
-        graphics.centeredText(font, title, width / 2, 14, 0xFFFFFFFF);
-        graphics.text(font, "px", sizeBox.getX() + sizeBox.getWidth() - 14, sizeBox.getY() + 6, 0xFFA0A0A0);
+        graphics.centeredText(font, title, width / 2, TITLE_Y, 0xFFFFFFFF);
+        graphics.text(font, "px", sizeBox.getX() + sizeBox.getWidth() - 4 - font.width("px"), sizeBox.getY() + 6, 0xFFA0A0A0);
 
         renderPreview(graphics, mouseX, mouseY);
-        renderStatus(graphics);
+        renderFooter(graphics);
     }
 
     private void renderPreview(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        int left = 12;
-        int right = width - 12;
+        int left = columnLeft();
+        int right = left + columnWidth();
         int top = PREVIEW_TOP;
-        int bottom = Math.max(top, height - 54);
-        int previewWidth = right - left;
-        int columns = Math.max(1, previewWidth / PREVIEW_CELL);
+        int bottom = previewBottom();
+        int columns = Math.max(1, (right - left) / PREVIEW_CELL);
         int visibleRows = Math.max(1, (bottom - top) / PREVIEW_CELL);
         int totalRows = Math.ceilDiv(filtered.length, columns);
         scrollRow = Math.clamp(scrollRow, 0, Math.max(0, totalRows - visibleRows));
 
-        graphics.fill(left - 2, top - 2, right + 2, bottom + 2, 0x90000000);
+        // The grid is centred in the panel, so the unused width is split evenly instead of piling up on the right.
+        int gridLeft = left + ((right - left) - columns * PREVIEW_CELL) / 2;
+        graphics.fill(left, top, right, bottom, 0x90000000);
         graphics.enableScissor(left, top, right, bottom);
         int firstIndex = scrollRow * columns;
         int visibleItems = visibleRows * columns;
@@ -324,7 +352,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
             int localIndex = index - firstIndex;
             int row = localIndex / columns;
             int column = localIndex % columns;
-            int x = left + column * PREVIEW_CELL + (PREVIEW_CELL - PREVIEW_ITEM_SIZE) / 2;
+            int x = gridLeft + column * PREVIEW_CELL + (PREVIEW_CELL - PREVIEW_ITEM_SIZE) / 2;
             int y = top + row * PREVIEW_CELL + (PREVIEW_CELL - PREVIEW_ITEM_SIZE) / 2;
             AtlasCatalog.Entry entry = catalog.get(filtered[index]);
             preview.draw(graphics, filtered[index], x, y, PREVIEW_ITEM_SIZE);
@@ -336,31 +364,44 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
             }
         }
         graphics.disableScissor();
+    }
 
+    private int previewBottom() {
+        return Math.max(PREVIEW_TOP, footerTop() - SECTION_GAP);
+    }
+
+    private int footerTop() {
+        return height - FOOTER_BOTTOM_MARGIN - FOOTER_LINES * LINE_HEIGHT;
+    }
+
+    /** The count and the status share one left edge and one line height, so the block reads as one column. */
+    private void renderFooter(GuiGraphicsExtractor graphics) {
+        int left = columnLeft();
+        int right = left + columnWidth();
         String count = filtered.length == catalog.size()
                 ? catalog.size() + " items"
                 : filtered.length + " of " + catalog.size() + " items";
         String previewStatus = preview.status();
-        graphics.text(font, previewStatus == null ? count : count + " – " + previewStatus, left, bottom + 6, 0xFFA0A0A0);
-    }
+        graphics.text(font, previewStatus == null ? count : count + " – " + previewStatus,
+                left, footerTop(), 0xFFA0A0A0);
 
-    private void renderStatus(GuiGraphicsExtractor graphics) {
-        int bottom = height - 10;
-        if (progress != null) {
-            int barWidth = Math.min(240, width / 3);
-            int barLeft = width - barWidth - 12;
-            graphics.fill(barLeft, bottom - 3, width - 12, bottom + 3, 0xFF303030);
-            int completedWidth = barWidth * progress.percentage() / 100;
-            graphics.fill(barLeft, bottom - 3, barLeft + completedWidth, bottom + 3, 0xFF4CAF50);
-        }
         int color = statusIsError ? 0xFFFF7070 : 0xFFB0B0B0;
-        List<FormattedCharSequence> lines = font.split(status, width - 24);
+        List<FormattedCharSequence> lines = font.split(status, columnWidth());
         if (lines.size() > 2) {
             lines = List.of(lines.getFirst(), Language.getInstance().getVisualOrder(
                     Component.literal("… (full message in chat)")));
         }
         for (int line = 0; line < lines.size(); line++) {
-            graphics.centeredText(font, lines.get(line), width / 2, height - 36 + line * 10, color);
+            graphics.text(font, lines.get(line), left, footerTop() + (line + 1) * LINE_HEIGHT, color);
+        }
+
+        if (progress != null) {
+            int barWidth = Math.min(240, width / 3);
+            int barLeft = right - barWidth;
+            int barY = footerTop() + FOOTER_LINES * LINE_HEIGHT - 3;
+            graphics.fill(barLeft, barY, right, barY + 6, 0xFF303030);
+            int completedWidth = barWidth * progress.percentage() / 100;
+            graphics.fill(barLeft, barY, barLeft + completedWidth, barY + 6, 0xFF4CAF50);
         }
     }
 
@@ -369,7 +410,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
         if (super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)) {
             return true;
         }
-        if (mouseY >= PREVIEW_TOP && mouseY < height - 54 && verticalAmount != 0.0) {
+        if (mouseY >= PREVIEW_TOP && mouseY < previewBottom() && verticalAmount != 0.0) {
             scrollRow = Math.max(0, scrollRow - (int) Math.signum(verticalAmount));
             return true;
         }
