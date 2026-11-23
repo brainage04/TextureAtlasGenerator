@@ -196,7 +196,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
     }
 
     private int columnWidth() {
-        return Math.min(MAX_COLUMN_WIDTH, width - COLUMN_MARGIN * 2);
+        return Math.max(0, Math.min(MAX_COLUMN_WIDTH, width - COLUMN_MARGIN * 2));
     }
 
     private int columnLeft() {
@@ -339,7 +339,6 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
         int totalRows = Math.ceilDiv(filtered.length, columns);
         scrollRow = Math.clamp(scrollRow, 0, Math.max(0, totalRows - visibleRows));
 
-        // The grid is centred in the panel, so the unused width is split evenly instead of piling up on the right.
         int gridLeft = left + ((right - left) - columns * PREVIEW_CELL) / 2;
         graphics.fill(left, top, right, bottom, 0x90000000);
         graphics.enableScissor(left, top, right, bottom);
@@ -374,7 +373,6 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
         return height - FOOTER_BOTTOM_MARGIN - FOOTER_LINES * LINE_HEIGHT;
     }
 
-    /** The count and the status share one left edge and one line height, so the block reads as one column. */
     private void renderFooter(GuiGraphicsExtractor graphics) {
         int left = columnLeft();
         int right = left + columnWidth();
