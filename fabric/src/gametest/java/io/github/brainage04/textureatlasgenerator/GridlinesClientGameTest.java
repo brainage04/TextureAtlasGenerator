@@ -9,6 +9,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Properties;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -16,22 +18,24 @@ import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptio
 import net.minecraft.client.gui.components.AbstractWidget;
 
 /**
- * Writes the config screen's widget geometry and a screenshot into the directory named by {@value #DIRECTORY_ENV},
- * relative to the client's game directory, so a guide-line overlay can be drawn from the layout the game computed
- * rather than from guessed pixels. It does nothing unless that variable is set.
+ * Checks that the config screen's controls sit on one column: one gap between neighbours, both right-hand buttons
+ * on the column's right edge, and both rows the same height. When {@value #DIRECTORY_ENV} names a directory, it
+ * also writes the widget geometry and a screenshot there, relative to the client's game directory, so a guide-line
+ * overlay can be drawn from the layout the game computed rather than from guessed pixels.
  */
 @SuppressWarnings("UnstableApiUsage")
 public final class GridlinesClientGameTest implements FabricClientGameTest {
     public static final String DIRECTORY_ENV = "TEXTUREATLAS_GRIDLINES_DIR";
 
+    private static final int CONTROL_GAP = 6;
+
     @Override
     public void runTest(ClientGameTestContext context) {
         String directory = System.getenv(DIRECTORY_ENV);
-        if (directory == null || directory.isBlank()) {
-            return;
-        }
-        String name = directory.strip();
-        Path output = context.computeOnClient(client -> client.gameDirectory.toPath().resolve(name));
+        String name = directory == null ? "" : directory.strip();
+        Path output = name.isEmpty()
+                ? null
+                : context.computeOnClient(client -> client.gameDirectory.toPath().resolve(name));
         Properties serverProperties = ClientGameTestServers.flatServerProperties();
         ClientGameTestServers.withDedicatedServer(
                 context,
@@ -42,6 +46,10 @@ public final class GridlinesClientGameTest implements FabricClientGameTest {
                     context.runOnClient(client -> client.gui.setScreen(new TextureAtlasScreen(null)));
                     context.waitForScreen(TextureAtlasScreen.class);
                     context.waitTicks(40);
+                    assertControlsShareOneColumn(context);
+                    if (output == null) {
+                        return;
+                    }
                     try {
                         Files.createDirectories(output);
                         Files.writeString(
@@ -55,6 +63,51 @@ public final class GridlinesClientGameTest implements FabricClientGameTest {
                             TestScreenshotOptions.of("texture-atlas-config-screen")
                                     .disableCounterPrefix()
                                     .withDestinationDir(output));
+                });
+    }
+
+    /**
+     * The screen's own layout rules, read off the widgets the game placed: the first row's five controls are
+     * separated by one gap, the two right-hand buttons end on the same edge, and the second row starts on the
+     * first row's left edge.
+     */
+    private static void assertControlsShareOneColumn(ClientGameTestContext context) {
+        context.runOnClient(
+                client -> {
+                    List<AbstractWidget> widgets = new ArrayList<>();
+                    for (var listener : client.gui.screen().children()) {
+                        if (listener instanceof AbstractWidget widget) {
+                            widgets.add(widget);
+                        }
+                    }
+                    if (widgets.size() != 7) {
+                        throw new AssertionError("Expected 7 controls, found " + widgets.size());
+                    }
+                    List<AbstractWidget> firstRow = widgets.subList(0, 5);
+                    for (int index = 1; index < firstRow.size(); index++) {
+                        AbstractWidget previous = firstRow.get(index - 1);
+                        AbstractWidget current = firstRow.get(index);
+                        int gap = current.getX() - (previous.getX() + previous.getWidth());
+                        if (gap != CONTROL_GAP) {
+                            throw new AssertionError(
+                                    "Gap before '" + current.getMessage().getString() + "' is " + gap
+                                            + " px, expected " + CONTROL_GAP);
+                        }
+                    }
+                    AbstractWidget exportAtlas = firstRow.get(4);
+                    AbstractWidget exportGlint = widgets.get(6);
+                    int atlasRight = exportAtlas.getX() + exportAtlas.getWidth();
+                    int glintRight = exportGlint.getX() + exportGlint.getWidth();
+                    if (atlasRight != glintRight) {
+                        throw new AssertionError(
+                                "Right-hand buttons end at " + atlasRight + " and " + glintRight + " px");
+                    }
+                    AbstractWidget search = widgets.get(5);
+                    if (search.getX() != firstRow.getFirst().getX()) {
+                        throw new AssertionError(
+                                "Second row starts at " + search.getX() + " px, first row at "
+                                        + firstRow.getFirst().getX());
+                    }
                 });
     }
 
