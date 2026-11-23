@@ -16,9 +16,9 @@ import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptio
 import net.minecraft.client.gui.components.AbstractWidget;
 
 /**
- * Writes the config screen's widget geometry and a screenshot to the directory named by {@value #DIRECTORY_ENV},
- * so a guide-line overlay can be drawn from the layout the game computed rather than from guessed pixels. It does
- * nothing unless that variable is set.
+ * Writes the config screen's widget geometry and a screenshot into the directory named by {@value #DIRECTORY_ENV},
+ * relative to the client's game directory, so a guide-line overlay can be drawn from the layout the game computed
+ * rather than from guessed pixels. It does nothing unless that variable is set.
  */
 @SuppressWarnings("UnstableApiUsage")
 public final class GridlinesClientGameTest implements FabricClientGameTest {
@@ -30,7 +30,8 @@ public final class GridlinesClientGameTest implements FabricClientGameTest {
         if (directory == null || directory.isBlank()) {
             return;
         }
-        Path output = Path.of(directory.strip());
+        String name = directory.strip();
+        Path output = context.computeOnClient(client -> client.gameDirectory.toPath().resolve(name));
         Properties serverProperties = ClientGameTestServers.flatServerProperties();
         ClientGameTestServers.withDedicatedServer(
                 context,
