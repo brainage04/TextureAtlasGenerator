@@ -100,10 +100,6 @@ final class AtlasMappings {
         return text.toString();
     }
 
-    /**
-     * The base class exposes the icon as {@code --tag-mask}, which the glint overlay stylesheet
-     * uses to confine the glint to the icon.
-     */
     String css() {
         final int pixelSize = this.layout.pixelSize();
         final String base = this.kind.fileStem();

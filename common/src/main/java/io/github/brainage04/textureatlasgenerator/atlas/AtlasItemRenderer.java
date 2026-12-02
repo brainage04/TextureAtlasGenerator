@@ -24,9 +24,10 @@ final class AtlasItemRenderer {
     }
 
     /**
-     * The cell size to draw on the GPU for {@code pixelSize}, a multiple of it. Below 16 px the GUI
-     * renderer would point-sample a single texel per output pixel, so thin items vanish; they are
-     * drawn at a multiple of 16 instead and area-averaged down with {@link #downsample}.
+     * The cell size to draw on the GPU for {@code pixelSize}, a multiple of it. Below {@link
+     * GuiRenderer#DEFAULT_ITEM_SIZE} the GUI renderer would point-sample a single texel per output
+     * pixel, so thin items vanish. They are drawn at a multiple of that size instead and
+     * area-averaged down with {@link #downsample}.
      */
     static int renderSize(final int pixelSize) {
         if (pixelSize >= GuiRenderer.DEFAULT_ITEM_SIZE) {

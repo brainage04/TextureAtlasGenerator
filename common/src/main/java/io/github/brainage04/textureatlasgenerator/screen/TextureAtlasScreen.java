@@ -46,6 +46,8 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
     private static final int GLINT_BUTTON_WIDTH = 100;
     private static final int TITLE_TOP = 14;
     private static final int SIZE_UNIT_RIGHT_INSET = 14;
+    private static final int SIZE_UNIT_TOP_INSET = 6;
+    private static final int PREVIEW_COUNT_TOP_OFFSET = 6;
     private static final int PREVIEW_BOTTOM_INSET = 54;
     private static final int PROGRESS_MAX_WIDTH = 240;
     private static final int PROGRESS_WIDTH_DIVISOR = 3;
@@ -386,7 +388,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
                 this.font,
                 "px",
                 this.sizeBox.getX() + this.sizeBox.getWidth() - SIZE_UNIT_RIGHT_INSET,
-                this.sizeBox.getY() + CONTROL_GAP,
+                this.sizeBox.getY() + SIZE_UNIT_TOP_INSET,
                 MUTED_TEXT_COLOR);
 
         this.renderPreview(graphics, mouseX, mouseY);
@@ -447,7 +449,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
                 this.font,
                 previewStatus == null ? count : count + " – " + previewStatus,
                 left,
-                bottom + CONTROL_GAP,
+                bottom + PREVIEW_COUNT_TOP_OFFSET,
                 MUTED_TEXT_COLOR);
     }
 
