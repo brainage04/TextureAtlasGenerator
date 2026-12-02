@@ -49,6 +49,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
     private static final int SIZE_UNIT_TOP_INSET = 6;
     private static final int PREVIEW_COUNT_TOP_OFFSET = 6;
     private static final int PREVIEW_BOTTOM_INSET = 54;
+    private static final int PREVIEW_BACKGROUND_PADDING = 2;
     private static final int PROGRESS_MAX_WIDTH = 240;
     private static final int PROGRESS_WIDTH_DIVISOR = 3;
     private static final int PROGRESS_HALF_HEIGHT = 3;
@@ -407,7 +408,12 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
         final int totalRows = Math.ceilDiv(this.filtered.length, columns);
         this.scrollRow = Math.clamp(this.scrollRow, 0, Math.max(0, totalRows - visibleRows));
 
-        graphics.fill(left - 2, top - 2, right + 2, bottom + 2, PREVIEW_BACKGROUND_COLOR);
+        graphics.fill(
+                left - PREVIEW_BACKGROUND_PADDING,
+                top - PREVIEW_BACKGROUND_PADDING,
+                right + PREVIEW_BACKGROUND_PADDING,
+                bottom + PREVIEW_BACKGROUND_PADDING,
+                PREVIEW_BACKGROUND_COLOR);
         graphics.enableScissor(left, top, right, bottom);
         final int firstIndex = this.scrollRow * columns;
         final int visibleItems = visibleRows * columns;
