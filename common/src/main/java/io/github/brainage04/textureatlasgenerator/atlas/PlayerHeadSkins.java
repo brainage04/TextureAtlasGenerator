@@ -5,13 +5,6 @@ import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import com.mojang.authlib.properties.Property;
 import io.github.brainage04.textureatlasgenerator.TextureAtlasGenerator;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.PlayerSkinRenderCache;
-import net.minecraft.core.ClientAsset;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.util.Util;
-import net.minecraft.world.item.component.ResolvableProfile;
-
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.Proxy;
@@ -25,17 +18,24 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.PlayerSkinRenderCache;
+import net.minecraft.core.ClientAsset;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.util.Util;
+import net.minecraft.world.item.component.ResolvableProfile;
 
 /**
- * Warming {@code SkinManager} alone is not enough: its entries expire 15 seconds after last
- * access, and the head renderer resolves skins through {@code PlayerSkinRenderCache}, which asks
- * {@code SkinManager} again. A head whose skin finished loading more than 15 seconds before its
- * page was drawn therefore started a fresh asynchronous load and was drawn with a default skin,
- * without any error.
+ * Warming {@code SkinManager} alone is not enough: its entries expire 15 seconds after last access,
+ * and the head renderer resolves skins through {@code PlayerSkinRenderCache}, which asks {@code
+ * SkinManager} again. A head whose skin finished loading more than 15 seconds before its page was
+ * drawn therefore started a fresh asynchronous load and was drawn with a default skin, without any
+ * error.
  */
 final class PlayerHeadSkins {
     private static final int MAX_CONCURRENT_LOADS = 8;
     private static final int REPORTED_FAILURES = 5;
+    private static final int PROBE_TIMEOUT_MILLIS = 10_000;
 
     private final Minecraft client;
     private final PlayerSkinRenderCache cache;
@@ -48,49 +48,64 @@ final class PlayerHeadSkins {
     private int active;
     private int completed;
 
-    PlayerHeadSkins(Minecraft client, List<AtlasCatalog.Entry> entries) {
+    PlayerHeadSkins(final Minecraft client, final List<AtlasCatalog.Entry> entries) {
         this.client = client;
         this.cache = client.playerSkinRenderCache();
         this.entries = entries;
     }
 
-    CompletableFuture<Void> preload(IntConsumer progress) {
+    CompletableFuture<Void> preload(final IntConsumer progress) {
         this.progress = progress;
-        startMore();
-        return loaded;
+        this.startMore();
+        return this.loaded;
     }
 
-    void whenReady(List<AtlasCatalog.Entry> page, Runnable render, Consumer<Throwable> failure) {
-        List<CompletableFuture<Optional<PlayerSkinRenderCache.RenderInfo>>> pending = new ArrayList<>();
+    void whenReady(
+            final List<AtlasCatalog.Entry> page,
+            final Runnable render,
+            final Consumer<Throwable> failure) {
+        final List<CompletableFuture<Optional<PlayerSkinRenderCache.RenderInfo>>> pending =
+                new ArrayList<>();
         for (AtlasCatalog.Entry entry : page) {
-            CompletableFuture<Optional<PlayerSkinRenderCache.RenderInfo>> lookup = cache.lookup(profile(entry));
+            final CompletableFuture<Optional<PlayerSkinRenderCache.RenderInfo>> lookup =
+                    this.cache.lookup(profile(entry));
             if (!lookup.isDone()) {
                 pending.add(lookup);
             }
         }
         if (pending.isEmpty()) {
-            verifyAndRun(page, render, failure);
+            this.verifyAndRun(page, render, failure);
             return;
         }
 
-        if (progress != null) {
+        if (this.progress != null) {
             TextureAtlasGenerator.LOGGER.info(
                     "{} player-head skins expired from Minecraft's skin cache before rendering; reloading them",
                     pending.size());
         }
         CompletableFuture.allOf(pending.toArray(CompletableFuture[]::new))
-                .whenComplete((ignored, error) -> client.schedule(() -> {
-                    if (error != null) {
-                        failure.accept(error);
-                    } else {
-                        verifyAndRun(page, render, failure);
-                    }
-                }));
+                .whenComplete(
+                        (ignored, error) ->
+                                this.client.schedule(
+                                        () -> {
+                                            if (error != null) {
+                                                failure.accept(error);
+                                            } else {
+                                                this.verifyAndRun(page, render, failure);
+                                            }
+                                        }));
     }
 
-    private void verifyAndRun(List<AtlasCatalog.Entry> page, Runnable render, Consumer<Throwable> failure) {
+    private void verifyAndRun(
+            final List<AtlasCatalog.Entry> page,
+            final Runnable render,
+            final Consumer<Throwable> failure) {
         for (AtlasCatalog.Entry entry : page) {
-            String problem = problem(entry, cache.lookup(profile(entry)).getNow(Optional.empty()), null);
+            final String problem =
+                    problem(
+                            entry,
+                            this.cache.lookup(profile(entry)).getNow(Optional.empty()),
+                            null);
             if (problem != null) {
                 failure.accept(new SkinLoadException(entry.name() + ": " + problem));
                 return;
@@ -100,42 +115,55 @@ final class PlayerHeadSkins {
     }
 
     private void startMore() {
-        while (active < MAX_CONCURRENT_LOADS && nextIndex < entries.size()) {
-            AtlasCatalog.Entry entry = entries.get(nextIndex++);
-            active++;
-            cache.lookup(profile(entry)).whenComplete((info, error) -> client.schedule(() -> complete(entry, info, error)));
+        while (this.active < MAX_CONCURRENT_LOADS && this.nextIndex < this.entries.size()) {
+            final AtlasCatalog.Entry entry = this.entries.get(this.nextIndex++);
+            this.active++;
+            this.cache
+                    .lookup(profile(entry))
+                    .whenComplete(
+                            (info, error) ->
+                                    this.client.schedule(() -> this.complete(entry, info, error)));
         }
     }
 
-    private void complete(AtlasCatalog.Entry entry, Optional<PlayerSkinRenderCache.RenderInfo> info, Throwable error) {
-        active--;
-        completed++;
-        String problem = problem(entry, info, error);
+    private void complete(
+            final AtlasCatalog.Entry entry,
+            final Optional<PlayerSkinRenderCache.RenderInfo> info,
+            final Throwable error) {
+        this.active--;
+        this.completed++;
+        final String problem = problem(entry, info, error);
         if (problem != null) {
-            if (firstFailure == null) {
-                firstFailure = entry;
+            if (this.firstFailure == null) {
+                this.firstFailure = entry;
             }
-            failures.add(entry.name() + " (profile " + entry.profile().id() + "): " + problem);
+            this.failures.add(entry.name() + " (profile " + entry.profile().id() + "): " + problem);
         }
-        progress.accept(completed);
-        if (completed < entries.size()) {
-            startMore();
-        } else if (failures.isEmpty()) {
-            loaded.complete(null);
+        this.progress.accept(this.completed);
+        if (this.completed < this.entries.size()) {
+            this.startMore();
+        } else if (this.failures.isEmpty()) {
+            this.loaded.complete(null);
         } else {
-            reportFailures();
+            this.reportFailures();
         }
     }
 
     private static String problem(
-            AtlasCatalog.Entry entry, Optional<PlayerSkinRenderCache.RenderInfo> info, Throwable error) {
+            final AtlasCatalog.Entry entry,
+            final Optional<PlayerSkinRenderCache.RenderInfo> info,
+            final Throwable error) {
         if (error != null) {
-            Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
+            final Throwable cause =
+                    error instanceof CompletionException && error.getCause() != null
+                            ? error.getCause()
+                            : error;
             return cause.toString();
         }
         if (info == null || info.isEmpty()) {
             return "Minecraft could not load the skin (see the 'Failed to load texture for profile "
-                    + entry.profile().id() + "' warning in latest.log)";
+                    + entry.profile().id()
+                    + "' warning in latest.log)";
         }
         if (!(info.get().playerSkin().body() instanceof ClientAsset.DownloadedTexture)) {
             return "resolved to a default skin instead of its textures property";
@@ -145,45 +173,79 @@ final class PlayerHeadSkins {
 
     /** Re-requests one failed skin URL so the HTTP result is in the message. */
     private void reportFailures() {
-        AtlasCatalog.Entry probe = firstFailure;
-        CompletableFuture.supplyAsync(() -> probe(probe.profile(), client.getProxy()), Util.ioPool()).whenComplete((result, error) ->
-                client.schedule(() -> {
-                    StringBuilder message = new StringBuilder()
-                            .append(failures.size()).append(" of ").append(entries.size())
-                            .append(" player-head skins failed to load; no atlas was written. ");
-                    for (int index = 0; index < Math.min(REPORTED_FAILURES, failures.size()); index++) {
-                        message.append(index == 0 ? "" : "; ").append(failures.get(index));
-                    }
-                    if (failures.size() > REPORTED_FAILURES) {
-                        message.append("; and ").append(failures.size() - REPORTED_FAILURES).append(" more");
-                    }
-                    message.append(". Re-requesting ").append(probe.name()).append("'s skin: ")
-                            .append(error != null ? error.toString() : result).append('.');
-                    SkinLoadException exception = new SkinLoadException(message.toString());
-                    for (String failure : failures) {
-                        TextureAtlasGenerator.LOGGER.error("Player-head skin failed: {}", failure);
-                    }
-                    loaded.completeExceptionally(exception);
-                }));
+        final AtlasCatalog.Entry probe = this.firstFailure;
+        CompletableFuture.supplyAsync(
+                        () -> probe(probe.profile(), this.client.getProxy()), Util.ioPool())
+                .whenComplete(
+                        (result, error) ->
+                                this.client.schedule(
+                                        () -> {
+                                            final StringBuilder message =
+                                                    new StringBuilder()
+                                                            .append(this.failures.size())
+                                                            .append(" of ")
+                                                            .append(this.entries.size())
+                                                            .append(
+                                                                    " player-head skins failed to load; no atlas was written. ");
+                                            for (int index = 0;
+                                                    index
+                                                            < Math.min(
+                                                                    REPORTED_FAILURES,
+                                                                    this.failures.size());
+                                                    index++) {
+                                                message.append(index == 0 ? "" : "; ")
+                                                        .append(this.failures.get(index));
+                                            }
+                                            if (this.failures.size() > REPORTED_FAILURES) {
+                                                message.append("; and ")
+                                                        .append(
+                                                                this.failures.size()
+                                                                        - REPORTED_FAILURES)
+                                                        .append(" more");
+                                            }
+                                            message.append(". Re-requesting ")
+                                                    .append(probe.name())
+                                                    .append("'s skin: ")
+                                                    .append(
+                                                            error != null
+                                                                    ? error.toString()
+                                                                    : result)
+                                                    .append('.');
+                                            final SkinLoadException exception =
+                                                    new SkinLoadException(message.toString());
+                                            for (String failure : this.failures) {
+                                                TextureAtlasGenerator.LOGGER.error(
+                                                        "Player-head skin failed: {}", failure);
+                                            }
+                                            this.loaded.completeExceptionally(exception);
+                                        }));
     }
 
     /** Requests the skin URL through the same proxy as Minecraft's skin downloader. */
-    private static String probe(GameProfile profile, Proxy proxy) {
-        String url;
+    private static String probe(final GameProfile profile, final Proxy proxy) {
+        final String url;
         try {
-            Property textures = profile.properties().get("textures").iterator().next();
-            JsonObject decoded = JsonParser.parseString(new String(
-                    Base64.getDecoder().decode(textures.value()), StandardCharsets.UTF_8)).getAsJsonObject();
-            url = decoded.getAsJsonObject("textures").getAsJsonObject("SKIN").get("url").getAsString();
+            final Property textures = profile.properties().get("textures").iterator().next();
+            final JsonObject decoded =
+                    JsonParser.parseString(
+                                    new String(
+                                            Base64.getDecoder().decode(textures.value()),
+                                            StandardCharsets.UTF_8))
+                            .getAsJsonObject();
+            url =
+                    decoded.getAsJsonObject("textures")
+                            .getAsJsonObject("SKIN")
+                            .get("url")
+                            .getAsString();
         } catch (RuntimeException error) {
             return "the textures property could not be decoded (" + error + ")";
         }
         HttpURLConnection connection = null;
         try {
             connection = (HttpURLConnection) URI.create(url).toURL().openConnection(proxy);
-            connection.setConnectTimeout(10_000);
-            connection.setReadTimeout(10_000);
-            int status = connection.getResponseCode();
+            connection.setConnectTimeout(PROBE_TIMEOUT_MILLIS);
+            connection.setReadTimeout(PROBE_TIMEOUT_MILLIS);
+            final int status = connection.getResponseCode();
             return "GET " + url + " returned HTTP " + status;
         } catch (IOException | RuntimeException error) {
             return "GET " + url + " failed: " + error;
@@ -194,12 +256,12 @@ final class PlayerHeadSkins {
         }
     }
 
-    private static ResolvableProfile profile(AtlasCatalog.Entry entry) {
+    private static ResolvableProfile profile(final AtlasCatalog.Entry entry) {
         return entry.stack().get(DataComponents.PROFILE);
     }
 
     static final class SkinLoadException extends RuntimeException {
-        SkinLoadException(String message) {
+        SkinLoadException(final String message) {
             super(message);
         }
     }

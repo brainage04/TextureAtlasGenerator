@@ -14,32 +14,56 @@ import java.nio.file.StandardOpenOption;
 
 public final class WebPWriter {
     public static final int MAX_DIMENSION = Vp8lEncoder.MAX_DIMENSION;
+    private static final int OUTPUT_BUFFER_SIZE = 1 << 16;
+    private static final int FOURCC_BYTES = 4;
+    private static final int CHUNK_SIZE_BYTES = Integer.BYTES;
+    private static final int CHUNK_HEADER_BYTES = FOURCC_BYTES + CHUNK_SIZE_BYTES;
+    private static final int RIFF_SIZE_OFFSET = FOURCC_BYTES;
+    private static final int FIRST_CHUNK_OFFSET =
+            RIFF_SIZE_OFFSET + CHUNK_SIZE_BYTES + FOURCC_BYTES;
+    private static final int VP8L_SIZE_OFFSET = FIRST_CHUNK_OFFSET + FOURCC_BYTES;
+    private static final long MAX_RIFF_PAYLOAD = 0xFFFFFFFEL;
+    private static final int VP8X_PAYLOAD_BYTES = 10;
+    private static final int VP8X_RESERVED_BYTES = 3;
+    private static final int VP8X_FLAGS_ALPHA_ANIMATION = 0x12;
+    private static final int ANIM_PAYLOAD_BYTES = 6;
+    private static final int ANMF_HEADER_BYTES = 16;
+    private static final int ANMF_FLAGS_NO_BLEND_NO_DISPOSE = 0x02;
+    private static final int ANMF_CAPACITY_SLACK = 32;
 
     private WebPWriter() {}
 
     /** {@code argb} is overwritten. */
-    public static void writeStill(Path path, int[] argb, int width, int height) throws IOException {
-        try (FileChannel channel = FileChannel.open(path, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
-            OutputStream out = new BufferedOutputStream(Channels.newOutputStream(channel), 1 << 16);
+    public static void writeStill(
+            final Path path, final int[] argb, final int width, final int height)
+            throws IOException {
+        try (FileChannel channel =
+                FileChannel.open(
+                        path,
+                        StandardOpenOption.CREATE,
+                        StandardOpenOption.TRUNCATE_EXISTING,
+                        StandardOpenOption.WRITE)) {
+            final OutputStream out =
+                    new BufferedOutputStream(Channels.newOutputStream(channel), OUTPUT_BUFFER_SIZE);
             out.write(ascii("RIFF"));
-            out.write(new byte[4]);
+            out.write(new byte[CHUNK_SIZE_BYTES]);
             out.write(ascii("WEBP"));
             out.write(ascii("VP8L"));
-            out.write(new byte[4]);
-            BitWriter bits = new BitWriter(out);
+            out.write(new byte[CHUNK_SIZE_BYTES]);
+            final BitWriter bits = new BitWriter(out);
             Vp8lEncoder.encode(bits, argb, width, height);
             bits.flush();
-            long payload = bits.bytesWritten();
+            final long payload = bits.bytesWritten();
             if (payload % 2 == 1) {
                 out.write(0);
             }
             out.flush();
-            long riffSize = 4 + 8 + payload + (payload % 2);
-            if (riffSize > 0xFFFFFFFEL) {
+            final long riffSize = FOURCC_BYTES + CHUNK_HEADER_BYTES + payload + (payload % 2);
+            if (riffSize > MAX_RIFF_PAYLOAD) {
                 throw new IOException("WebP file would exceed 4 GiB");
             }
-            channel.write(littleEndian((int) riffSize), 4);
-            channel.write(littleEndian((int) payload), 16);
+            channel.write(littleEndian((int) riffSize), RIFF_SIZE_OFFSET);
+            channel.write(littleEndian((int) payload), VP8L_SIZE_OFFSET);
         }
     }
 
@@ -48,50 +72,63 @@ public final class WebPWriter {
         private final OutputStream out;
         private final int width;
         private final int height;
-        private long riffPayload = 4;
+        private long riffPayload = FOURCC_BYTES;
         private boolean closed;
 
-        public Animation(Path path, int width, int height, int loopCount) throws IOException {
+        public Animation(final Path path, final int width, final int height, final int loopCount)
+                throws IOException {
             if (width < 1 || height < 1 || width > MAX_DIMENSION || height > MAX_DIMENSION) {
-                throw new IllegalArgumentException("WebP images are limited to " + MAX_DIMENSION + " px per side");
+                throw new IllegalArgumentException(
+                        "WebP images are limited to " + MAX_DIMENSION + " px per side");
             }
             this.width = width;
             this.height = height;
-            channel = FileChannel.open(path, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
-            out = new BufferedOutputStream(Channels.newOutputStream(channel), 1 << 16);
-            out.write(ascii("RIFF"));
-            out.write(new byte[4]);
-            out.write(ascii("WEBP"));
+            this.channel =
+                    FileChannel.open(
+                            path,
+                            StandardOpenOption.CREATE,
+                            StandardOpenOption.TRUNCATE_EXISTING,
+                            StandardOpenOption.WRITE);
+            this.out =
+                    new BufferedOutputStream(
+                            Channels.newOutputStream(this.channel), OUTPUT_BUFFER_SIZE);
+            this.out.write(ascii("RIFF"));
+            this.out.write(new byte[CHUNK_SIZE_BYTES]);
+            this.out.write(ascii("WEBP"));
 
-            ByteBuffer vp8x = ByteBuffer.allocate(10).order(ByteOrder.LITTLE_ENDIAN);
-            vp8x.put((byte) 0x12); // alpha and animation
-            vp8x.put(new byte[3]);
+            final ByteBuffer vp8x =
+                    ByteBuffer.allocate(VP8X_PAYLOAD_BYTES).order(ByteOrder.LITTLE_ENDIAN);
+            vp8x.put((byte) VP8X_FLAGS_ALPHA_ANIMATION);
+            vp8x.put(new byte[VP8X_RESERVED_BYTES]);
             putUint24(vp8x, width - 1);
             putUint24(vp8x, height - 1);
-            chunk("VP8X", vp8x.array());
+            this.chunk("VP8X", vp8x.array());
 
-            ByteBuffer anim = ByteBuffer.allocate(6).order(ByteOrder.LITTLE_ENDIAN);
+            final ByteBuffer anim =
+                    ByteBuffer.allocate(ANIM_PAYLOAD_BYTES).order(ByteOrder.LITTLE_ENDIAN);
             anim.putInt(0); // transparent background
             anim.putShort((short) loopCount);
-            chunk("ANIM", anim.array());
+            this.chunk("ANIM", anim.array());
         }
 
         /** {@code argb} is overwritten. */
-        public void addFrame(int[] argb, int durationMillis) throws IOException {
-            ByteArrayOutputStream frame = new ByteArrayOutputStream(argb.length);
-            BitWriter bits = new BitWriter(frame);
-            Vp8lEncoder.encode(bits, argb, width, height);
+        public void addFrame(final int[] argb, final int durationMillis) throws IOException {
+            final ByteArrayOutputStream frame = new ByteArrayOutputStream(argb.length);
+            final BitWriter bits = new BitWriter(frame);
+            Vp8lEncoder.encode(bits, argb, this.width, this.height);
             bits.flush();
-            byte[] vp8l = frame.toByteArray();
+            final byte[] vp8l = frame.toByteArray();
 
-            ByteArrayOutputStream anmf = new ByteArrayOutputStream(vp8l.length + 32);
-            ByteBuffer header = ByteBuffer.allocate(16).order(ByteOrder.LITTLE_ENDIAN);
+            final ByteArrayOutputStream anmf =
+                    new ByteArrayOutputStream(vp8l.length + ANMF_CAPACITY_SLACK);
+            final ByteBuffer header =
+                    ByteBuffer.allocate(ANMF_HEADER_BYTES).order(ByteOrder.LITTLE_ENDIAN);
             putUint24(header, 0);
             putUint24(header, 0);
-            putUint24(header, width - 1);
-            putUint24(header, height - 1);
+            putUint24(header, this.width - 1);
+            putUint24(header, this.height - 1);
             putUint24(header, durationMillis);
-            header.put((byte) 0x02); // do not blend, do not dispose
+            header.put((byte) ANMF_FLAGS_NO_BLEND_NO_DISPOSE);
             anmf.write(header.array());
             anmf.write(ascii("VP8L"));
             anmf.write(littleEndian(vp8l.length).array());
@@ -99,48 +136,48 @@ public final class WebPWriter {
             if (vp8l.length % 2 == 1) {
                 anmf.write(0);
             }
-            chunk("ANMF", anmf.toByteArray());
+            this.chunk("ANMF", anmf.toByteArray());
         }
 
-        private void chunk(String type, byte[] payload) throws IOException {
-            out.write(ascii(type));
-            out.write(littleEndian(payload.length).array());
-            out.write(payload);
+        private void chunk(final String type, final byte[] payload) throws IOException {
+            this.out.write(ascii(type));
+            this.out.write(littleEndian(payload.length).array());
+            this.out.write(payload);
             if (payload.length % 2 == 1) {
-                out.write(0);
+                this.out.write(0);
             }
-            riffPayload += 8 + payload.length + (payload.length % 2);
-            if (riffPayload > 0xFFFFFFFEL) {
+            this.riffPayload += CHUNK_HEADER_BYTES + payload.length + (payload.length % 2);
+            if (this.riffPayload > MAX_RIFF_PAYLOAD) {
                 throw new IOException("WebP file would exceed 4 GiB");
             }
         }
 
         @Override
         public void close() throws IOException {
-            if (closed) {
+            if (this.closed) {
                 return;
             }
-            closed = true;
+            this.closed = true;
             try {
-                out.flush();
-                channel.write(littleEndian((int) riffPayload), 4);
+                this.out.flush();
+                this.channel.write(littleEndian((int) this.riffPayload), RIFF_SIZE_OFFSET);
             } finally {
-                channel.close();
+                this.channel.close();
             }
         }
     }
 
-    private static void putUint24(ByteBuffer buffer, int value) {
+    private static void putUint24(final ByteBuffer buffer, final int value) {
         buffer.put((byte) value);
-        buffer.put((byte) (value >>> 8));
-        buffer.put((byte) (value >>> 16));
+        buffer.put((byte) (value >>> Byte.SIZE));
+        buffer.put((byte) (value >>> 2 * Byte.SIZE));
     }
 
-    private static ByteBuffer littleEndian(int value) {
-        return ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putInt(0, value);
+    private static ByteBuffer littleEndian(final int value) {
+        return ByteBuffer.allocate(Integer.BYTES).order(ByteOrder.LITTLE_ENDIAN).putInt(0, value);
     }
 
-    private static byte[] ascii(String text) {
+    private static byte[] ascii(final String text) {
         return text.getBytes(StandardCharsets.US_ASCII);
     }
 }

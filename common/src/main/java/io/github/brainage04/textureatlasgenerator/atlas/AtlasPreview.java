@@ -2,26 +2,26 @@ package io.github.brainage04.textureatlasgenerator.atlas;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import io.github.brainage04.textureatlasgenerator.TextureAtlasGenerator;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
 public final class AtlasPreview implements AutoCloseable {
-    private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath(TextureAtlasGenerator.MOD_ID, "atlas_preview");
+    private static final Identifier TEXTURE =
+            Identifier.fromNamespaceAndPath(TextureAtlasGenerator.MOD_ID, "atlas_preview");
     private static final int MAX_TILE_SIZE = 4096;
 
     private final Minecraft client;
     private final AtlasItemRenderer renderer;
 
-    private AtlasKind kind;
+    private EnumAtlasKind kind;
     private List<AtlasCatalog.Entry> entries = List.of();
     private int pixelSize = 1;
     private int generation;
@@ -42,176 +42,253 @@ public final class AtlasPreview implements AutoCloseable {
     private int slotColumns = 1;
     private final Map<Integer, Integer> slots = new HashMap<>();
 
-    public AtlasPreview(Minecraft client) {
+    public AtlasPreview(final Minecraft client) {
         this.client = client;
         this.renderer = new AtlasItemRenderer(client);
     }
 
-    public void configure(AtlasKind newKind, List<AtlasCatalog.Entry> newEntries, int newPixelSize) {
-        boolean itemsChanged = newKind != kind || newEntries != entries;
-        pixelSize = newPixelSize;
-        failed = false;
+    public void configure(
+            final EnumAtlasKind newKind,
+            final List<AtlasCatalog.Entry> newEntries,
+            final int newPixelSize) {
+        final boolean itemsChanged = newKind != this.kind || newEntries != this.entries;
+        this.pixelSize = newPixelSize;
+        this.failed = false;
         if (!itemsChanged) {
             return;
         }
-        kind = newKind;
-        entries = newEntries;
-        generation++;
-        slots.clear();
-        problem = null;
-        stacks = entries.stream().map(AtlasCatalog.Entry::stack).toList();
-        skins = kind.usesPlayerHeads() ? new PlayerHeadSkins(client, entries) : null;
+        this.kind = newKind;
+        this.entries = newEntries;
+        this.generation++;
+        this.slots.clear();
+        this.problem = null;
+        this.stacks = this.entries.stream().map(AtlasCatalog.Entry::stack).toList();
+        this.skins =
+                this.kind.usesPlayerHeads() ? new PlayerHeadSkins(this.client, this.entries) : null;
     }
 
-    public void show(int[] indices, int displayPixels) {
-        wanted = indices;
-        shownPixels = Math.max(1, displayPixels);
+    public void show(final int[] indices, final int displayPixels) {
+        this.wanted = indices;
+        this.shownPixels = Math.max(1, displayPixels);
     }
 
     public String status() {
-        return problem;
+        return this.problem;
     }
 
     public void tick() {
-        if (closed || rendering || failed || stacks == null || AtlasExporter.isExporting()) {
+        if (this.closed
+                || this.rendering
+                || this.failed
+                || this.stacks == null
+                || AtlasExporter.isExporting()) {
             return;
         }
-        int cellPixels = cellPixels();
-        boolean current = renderedGeneration == generation && renderedPixels == cellPixels;
-        if (current && Arrays.stream(wanted).allMatch(slots::containsKey)) {
+        final int cellPixels = this.cellPixels();
+        final boolean current =
+                this.renderedGeneration == this.generation && this.renderedPixels == cellPixels;
+        if (current && Arrays.stream(this.wanted).allMatch(this.slots::containsKey)) {
             return;
         }
-        render(wanted.clone(), cellPixels);
+        this.render(this.wanted.clone(), cellPixels);
     }
 
     private int cellPixels() {
-        return Math.min(pixelSize, shownPixels);
+        return Math.min(this.pixelSize, this.shownPixels);
     }
 
-    public boolean draw(GuiGraphicsExtractor graphics, int index, int x, int y, int size) {
-        Integer slot = renderedGeneration == generation ? slots.get(index) : null;
-        if (slot == null || texture == null) {
+    public boolean draw(
+            final GuiGraphicsExtractor graphics,
+            final int index,
+            final int x,
+            final int y,
+            final int size) {
+        final Integer slot =
+                this.renderedGeneration == this.generation ? this.slots.get(index) : null;
+        if (slot == null || this.texture == null) {
             return false;
         }
-        float scale = 1.0F / textureSide;
-        int left = slot % slotColumns * renderedPixels;
-        int top = slot / slotColumns * renderedPixels;
-        graphics.blit(TEXTURE, x, y, x + size, y + size,
-                left * scale, (left + renderedPixels) * scale, top * scale, (top + renderedPixels) * scale);
+        final float scale = 1.0F / this.textureSide;
+        final int left = slot % this.slotColumns * this.renderedPixels;
+        final int top = slot / this.slotColumns * this.renderedPixels;
+        graphics.blit(
+                TEXTURE,
+                x,
+                y,
+                x + size,
+                y + size,
+                left * scale,
+                (left + this.renderedPixels) * scale,
+                top * scale,
+                (top + this.renderedPixels) * scale);
         return true;
     }
 
-    private void render(int[] indices, int cellPixels) {
+    private void render(final int[] indices, final int cellPixels) {
         if (indices.length == 0) {
             return;
         }
-        rendering = true;
-        int requested = generation;
-        int renderSize = AtlasItemRenderer.renderSize(cellPixels);
-        int columns = AtlasLayout.columnsFor(indices.length);
-        int side = columns * cellPixels;
-        byte[] pixels = new byte[Math.multiplyExact(Math.multiplyExact(side, side), 4)];
-        int tileColumns = Math.max(1, MAX_TILE_SIZE / renderSize);
-        renderTile(indices, 0, tileColumns, renderSize, cellPixels, columns, pixels, requested);
+        this.rendering = true;
+        final int requested = this.generation;
+        final int renderSize = AtlasItemRenderer.renderSize(cellPixels);
+        final int columns = AtlasLayout.columnsFor(indices.length);
+        final int side = columns * cellPixels;
+        final byte[] pixels =
+                new byte[Math.multiplyExact(Math.multiplyExact(side, side), Integer.BYTES)];
+        final int tileColumns = Math.max(1, MAX_TILE_SIZE / renderSize);
+        this.renderTile(
+                indices, 0, tileColumns, renderSize, cellPixels, columns, pixels, requested);
     }
 
-    private void renderTile(int[] indices, int first, int tileColumns, int renderSize, int cellPixels, int columns, byte[] pixels, int requested) {
-        if (closed || requested != generation) {
-            rendering = false;
+    private void renderTile(
+            final int[] indices,
+            final int first,
+            final int tileColumns,
+            final int renderSize,
+            final int cellPixels,
+            final int columns,
+            final byte[] pixels,
+            final int requested) {
+        if (this.closed || requested != this.generation) {
+            this.rendering = false;
             return;
         }
         if (first >= indices.length) {
-            upload(indices, cellPixels, columns, pixels);
-            rendering = false;
+            this.upload(indices, cellPixels, columns, pixels);
+            this.rendering = false;
             return;
         }
-        int count = Math.min(indices.length - first, tileColumns * tileColumns);
-        int tileWidth = Math.min(count, tileColumns);
-        int tileRows = Math.ceilDiv(count, tileWidth);
-        List<ItemStack> tileStacks = new ArrayList<>(tileWidth * tileRows);
-        List<AtlasCatalog.Entry> tileEntries = new ArrayList<>(count);
+        final int count = Math.min(indices.length - first, tileColumns * tileColumns);
+        final int tileWidth = Math.min(count, tileColumns);
+        final int tileRows = Math.ceilDiv(count, tileWidth);
+        final List<ItemStack> tileStacks = new ArrayList<>(tileWidth * tileRows);
+        final List<AtlasCatalog.Entry> tileEntries = new ArrayList<>(count);
         for (int cell = 0; cell < tileWidth * tileRows; cell++) {
             if (cell < count) {
-                tileStacks.add(stacks.get(indices[first + cell]));
-                tileEntries.add(entries.get(indices[first + cell]));
+                tileStacks.add(this.stacks.get(indices[first + cell]));
+                tileEntries.add(this.entries.get(indices[first + cell]));
             } else {
                 tileStacks.add(null);
             }
         }
-        Runnable draw = () -> renderer.renderPage(tileStacks, tileWidth, tileRows, renderSize, (rgba, width, height, error) -> {
-            if (error != null) {
-                fail(error, requested);
-                return;
-            }
-            int tileRowBytes = tileWidth * cellPixels * 4;
-            byte[] tile = new byte[tileRowBytes * tileRows * cellPixels];
-            AtlasItemRenderer.downsample(rgba, width, height, renderSize / cellPixels, tile, tileRowBytes, 0);
-            int rowBytes = columns * cellPixels * 4;
-            for (int cell = 0; cell < count; cell++) {
-                int sourceX = cell % tileWidth * cellPixels * 4;
-                int sourceY = cell / tileWidth * cellPixels;
-                int slot = first + cell;
-                int targetX = slot % columns * cellPixels * 4;
-                int targetY = slot / columns * cellPixels;
-                for (int y = 0; y < cellPixels; y++) {
-                    System.arraycopy(tile, (sourceY + y) * tileRowBytes + sourceX, pixels, (targetY + y) * rowBytes + targetX, cellPixels * 4);
-                }
-            }
-            client.schedule(() -> renderTile(indices, first + count, tileColumns, renderSize, cellPixels, columns, pixels, requested));
-        });
-        if (skins != null) {
-            skins.whenReady(tileEntries, draw, error -> fail(error, requested));
+        final Runnable draw =
+                () ->
+                        this.renderer.renderPage(
+                                tileStacks,
+                                tileWidth,
+                                tileRows,
+                                renderSize,
+                                (rgba, width, height, error) -> {
+                                    if (error != null) {
+                                        this.fail(error, requested);
+                                        return;
+                                    }
+                                    final int tileRowBytes = tileWidth * cellPixels * Integer.BYTES;
+                                    final byte[] tile =
+                                            new byte[tileRowBytes * tileRows * cellPixels];
+                                    AtlasItemRenderer.downsample(
+                                            rgba,
+                                            width,
+                                            height,
+                                            renderSize / cellPixels,
+                                            tile,
+                                            tileRowBytes,
+                                            0);
+                                    final int rowBytes = columns * cellPixels * Integer.BYTES;
+                                    for (int cell = 0; cell < count; cell++) {
+                                        final int sourceX =
+                                                cell % tileWidth * cellPixels * Integer.BYTES;
+                                        final int sourceY = cell / tileWidth * cellPixels;
+                                        final int slot = first + cell;
+                                        final int targetX =
+                                                slot % columns * cellPixels * Integer.BYTES;
+                                        final int targetY = slot / columns * cellPixels;
+                                        for (int y = 0; y < cellPixels; y++) {
+                                            System.arraycopy(
+                                                    tile,
+                                                    (sourceY + y) * tileRowBytes + sourceX,
+                                                    pixels,
+                                                    (targetY + y) * rowBytes + targetX,
+                                                    cellPixels * Integer.BYTES);
+                                        }
+                                    }
+                                    this.client.schedule(
+                                            () ->
+                                                    this.renderTile(
+                                                            indices,
+                                                            first + count,
+                                                            tileColumns,
+                                                            renderSize,
+                                                            cellPixels,
+                                                            columns,
+                                                            pixels,
+                                                            requested));
+                                });
+        if (this.skins != null) {
+            this.skins.whenReady(tileEntries, draw, error -> this.fail(error, requested));
         } else {
             draw.run();
         }
     }
 
-    private void fail(Throwable error, int requested) {
-        rendering = false;
-        if (closed || requested != generation) {
+    private void fail(final Throwable error, final int requested) {
+        this.rendering = false;
+        if (this.closed || requested != this.generation) {
             return;
         }
-        failed = true;
-        problem = "Preview failed: " + message(error);
+        this.failed = true;
+        this.problem = "Preview failed: " + message(error);
         TextureAtlasGenerator.LOGGER.error("Rendering the atlas preview failed", error);
     }
 
-    private void upload(int[] indices, int cellPixels, int columns, byte[] rgba) {
-        int side = columns * cellPixels;
-        NativeImage image = new NativeImage(side, side, false);
+    private void upload(
+            final int[] indices, final int cellPixels, final int columns, final byte[] rgba) {
+        final int side = columns * cellPixels;
+        final NativeImage image = new NativeImage(side, side, false);
         for (int y = 0, at = 0; y < side; y++) {
-            for (int x = 0; x < side; x++, at += 4) {
-                image.setPixel(x, y, (rgba[at + 3] & 0xFF) << 24 | (rgba[at] & 0xFF) << 16 | (rgba[at + 1] & 0xFF) << 8 | (rgba[at + 2] & 0xFF));
+            for (int x = 0; x < side; x++, at += Integer.BYTES) {
+                image.setPixel(
+                        x,
+                        y,
+                        (rgba[at + AtlasImage.ALPHA_OFFSET] & AtlasImage.BYTE_MASK)
+                                        << AtlasImage.ALPHA_SHIFT
+                                | (rgba[at] & AtlasImage.BYTE_MASK) << AtlasImage.RED_SHIFT
+                                | (rgba[at + 1] & AtlasImage.BYTE_MASK) << AtlasImage.GREEN_SHIFT
+                                | (rgba[at + 2] & AtlasImage.BYTE_MASK));
             }
         }
-        if (texture != null && textureSide == side) {
-            texture.setPixels(image);
-            texture.upload();
+        if (this.texture != null && this.textureSide == side) {
+            this.texture.setPixels(image);
+            this.texture.upload();
         } else {
-            texture = new DynamicTexture(() -> "Texture Atlas Generator preview", image);
-            client.getTextureManager().register(TEXTURE, texture);
-            textureSide = side;
+            this.texture = new DynamicTexture(() -> "Texture Atlas Generator preview", image);
+            this.client.getTextureManager().register(TEXTURE, this.texture);
+            this.textureSide = side;
         }
-        slots.clear();
+        this.slots.clear();
         for (int slot = 0; slot < indices.length; slot++) {
-            slots.put(indices[slot], slot);
+            this.slots.put(indices[slot], slot);
         }
-        slotColumns = columns;
-        renderedPixels = cellPixels;
-        renderedGeneration = generation;
+        this.slotColumns = columns;
+        this.renderedPixels = cellPixels;
+        this.renderedGeneration = this.generation;
     }
 
-    private static String message(Throwable error) {
-        Throwable cause = error instanceof java.util.concurrent.CompletionException && error.getCause() != null ? error.getCause() : error;
+    private static String message(final Throwable error) {
+        final Throwable cause =
+                error instanceof java.util.concurrent.CompletionException
+                                && error.getCause() != null
+                        ? error.getCause()
+                        : error;
         return cause.getMessage() == null ? cause.getClass().getSimpleName() : cause.getMessage();
     }
 
     @Override
     public void close() {
-        closed = true;
-        if (texture != null) {
-            client.getTextureManager().release(TEXTURE);
-            texture = null;
+        this.closed = true;
+        if (this.texture != null) {
+            this.client.getTextureManager().release(TEXTURE);
+            this.texture = null;
         }
     }
 }

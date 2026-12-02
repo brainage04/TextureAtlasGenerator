@@ -12,25 +12,25 @@ public record AtlasLayout(int pixelSize, List<Page> pages) {
     public static final int MAX_PAGE_SIDE = 8192;
 
     public record Page(int firstEntry, int entryCount, int columns) {
-        public int side(int pixelSize) {
-            return columns * pixelSize;
+        public int side(final int pixelSize) {
+            return this.columns * pixelSize;
         }
     }
 
     public record Cell(int page, int column, int row) {}
 
-    public static AtlasLayout of(int entryCount, int pixelSize) {
-        int maxColumns = Math.max(1, MAX_PAGE_SIDE / pixelSize);
-        int perPage = maxColumns * maxColumns;
-        List<Page> pages = new ArrayList<>();
+    public static AtlasLayout of(final int entryCount, final int pixelSize) {
+        final int maxColumns = Math.max(1, MAX_PAGE_SIDE / pixelSize);
+        final int perPage = maxColumns * maxColumns;
+        final List<Page> pages = new ArrayList<>();
         for (int first = 0; first < entryCount || pages.isEmpty(); first += perPage) {
-            int count = Math.min(perPage, entryCount - first);
+            final int count = Math.min(perPage, entryCount - first);
             pages.add(new Page(first, count, columnsFor(count)));
         }
         return new AtlasLayout(pixelSize, List.copyOf(pages));
     }
 
-    public static int columnsFor(int items) {
+    public static int columnsFor(final int items) {
         int columns = (int) Math.ceil(Math.sqrt(items));
         while ((long) columns * columns < items) {
             columns++;
@@ -39,19 +39,21 @@ public record AtlasLayout(int pixelSize, List<Page> pages) {
     }
 
     public int entryCount() {
-        Page last = pages.getLast();
+        final Page last = this.pages.getLast();
         return last.firstEntry() + last.entryCount();
     }
 
-    public Cell cell(int index) {
-        int perPage = pages.getFirst().entryCount();
-        int page = perPage == 0 ? 0 : index / perPage;
-        Page sheet = pages.get(page);
-        int local = index - sheet.firstEntry();
+    public Cell cell(final int index) {
+        final int perPage = this.pages.getFirst().entryCount();
+        final int page = perPage == 0 ? 0 : index / perPage;
+        final Page sheet = this.pages.get(page);
+        final int local = index - sheet.firstEntry();
         return new Cell(page, local % sheet.columns(), local / sheet.columns());
     }
 
-    public String imageFileName(String base, int page, String extension) {
-        return pages.size() == 1 ? base + '.' + extension : base + '_' + (page + 1) + '.' + extension;
+    public String imageFileName(final String base, final int page, final String extension) {
+        return this.pages.size() == 1
+                ? base + '.' + extension
+                : base + '_' + (page + 1) + '.' + extension;
     }
 }
