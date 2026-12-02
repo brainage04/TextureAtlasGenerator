@@ -5,39 +5,41 @@ import java.io.OutputStream;
 
 /** Writes bits least-significant first, as the WebP lossless bitstream requires. */
 final class BitWriter {
+    private static final int BYTE_MASK = (1 << Byte.SIZE) - 1;
+
     private final OutputStream out;
     private long buffer;
     private int used;
     private long bytesWritten;
 
-    BitWriter(OutputStream out) {
+    BitWriter(final OutputStream out) {
         this.out = out;
     }
 
-    void write(int value, int count) throws IOException {
+    void write(final int value, final int count) throws IOException {
         if (count == 0) {
             return;
         }
-        buffer |= (value & ((1L << count) - 1)) << used;
-        used += count;
-        while (used >= 8) {
-            out.write((int) buffer & 0xFF);
-            buffer >>>= 8;
-            used -= 8;
-            bytesWritten++;
+        this.buffer |= (value & ((1L << count) - 1)) << this.used;
+        this.used += count;
+        while (this.used >= Byte.SIZE) {
+            this.out.write((int) this.buffer & BYTE_MASK);
+            this.buffer >>>= Byte.SIZE;
+            this.used -= Byte.SIZE;
+            this.bytesWritten++;
         }
     }
 
     void flush() throws IOException {
-        if (used > 0) {
-            out.write((int) buffer & 0xFF);
-            bytesWritten++;
-            buffer = 0;
-            used = 0;
+        if (this.used > 0) {
+            this.out.write((int) this.buffer & BYTE_MASK);
+            this.bytesWritten++;
+            this.buffer = 0;
+            this.used = 0;
         }
     }
 
     long bytesWritten() {
-        return bytesWritten;
+        return this.bytesWritten;
     }
 }

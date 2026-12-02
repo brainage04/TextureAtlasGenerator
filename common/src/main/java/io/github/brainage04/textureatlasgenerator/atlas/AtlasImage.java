@@ -2,45 +2,70 @@ package io.github.brainage04.textureatlasgenerator.atlas;
 
 import io.github.brainage04.textureatlasgenerator.image.PngStreamWriter;
 import io.github.brainage04.textureatlasgenerator.image.WebPWriter;
-
 import java.io.IOException;
 import java.nio.file.Path;
 
 abstract sealed class AtlasImage permits AtlasImage.Png, AtlasImage.WebP {
-    enum Format {
+    static final int ALPHA_OFFSET = Integer.BYTES - 1;
+    static final int BYTE_MASK = 0xFF;
+    static final int ALPHA_SHIFT = Integer.SIZE - Byte.SIZE;
+    static final int RED_SHIFT = 2 * Byte.SIZE;
+    static final int GREEN_SHIFT = Byte.SIZE;
+
+    private static final int HEADROOM_NUMERATOR = 5;
+    private static final int HEADROOM_DENOMINATOR = 4;
+    private static final int BYTES_TO_MIB_SHIFT = 20;
+
+    enum EnumFormat {
         WEBP("webp"),
         PNG("png");
 
         private final String extension;
 
-        Format(String extension) {
+        EnumFormat(final String extension) {
             this.extension = extension;
         }
 
         String extension() {
-            return extension;
+            return this.extension;
         }
     }
 
-    /** WebP needs the whole image in memory; PNG is streamed, so it is used when the heap cannot hold the image. */
-    static Choice choose(int side) {
+    /**
+     * WebP needs the whole image in memory; PNG is streamed, so it is used when the heap cannot
+     * hold the image.
+     */
+    static Choice choose(final int side) {
         if (side > WebPWriter.MAX_DIMENSION) {
-            throw new IllegalArgumentException(side + " px exceeds WebP's " + WebPWriter.MAX_DIMENSION + " px limit");
+            throw new IllegalArgumentException(
+                    side + " px exceeds WebP's " + WebPWriter.MAX_DIMENSION + " px limit");
         }
-        Runtime runtime = Runtime.getRuntime();
-        long available = runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory());
-        long needed = (long) side * side * 4 * 5 / 4;
+        final Runtime runtime = Runtime.getRuntime();
+        final long available = runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory());
+        final long needed =
+                (long) side * side * Integer.BYTES * HEADROOM_NUMERATOR / HEADROOM_DENOMINATOR;
         if (needed > available) {
-            return new Choice(Format.PNG, "a " + side + " px WebP needs about " + (needed >> 20)
-                    + " MiB of free memory; " + (available >> 20) + " MiB is available");
+            return new Choice(
+                    EnumFormat.PNG,
+                    "a "
+                            + side
+                            + " px WebP needs about "
+                            + (needed >> BYTES_TO_MIB_SHIFT)
+                            + " MiB of free memory; "
+                            + (available >> BYTES_TO_MIB_SHIFT)
+                            + " MiB is available");
         }
-        return new Choice(Format.WEBP, null);
+        return new Choice(EnumFormat.WEBP, null);
     }
 
-    record Choice(Format format, String fallbackReason) {}
+    record Choice(EnumFormat format, String fallbackReason) {}
 
-    static AtlasImage open(Format format, Path path, int width, int height) throws IOException {
-        return format == Format.WEBP ? new WebP(path, width, height) : new Png(path, width, height);
+    static AtlasImage open(
+            final EnumFormat format, final Path path, final int width, final int height)
+            throws IOException {
+        return format == EnumFormat.WEBP
+                ? new WebP(path, width, height)
+                : new Png(path, width, height);
     }
 
     abstract void writeRows(byte[] rgba, int offset, int rows) throws IOException;
@@ -52,23 +77,23 @@ abstract sealed class AtlasImage permits AtlasImage.Png, AtlasImage.WebP {
     static final class Png extends AtlasImage {
         private final PngStreamWriter writer;
 
-        Png(Path path, int width, int height) throws IOException {
-            writer = new PngStreamWriter(path, width, height);
+        Png(final Path path, final int width, final int height) throws IOException {
+            this.writer = new PngStreamWriter(path, width, height);
         }
 
         @Override
-        void writeRows(byte[] rgba, int offset, int rows) throws IOException {
-            writer.writeRows(rgba, offset, rows);
+        void writeRows(final byte[] rgba, final int offset, final int rows) throws IOException {
+            this.writer.writeRows(rgba, offset, rows);
         }
 
         @Override
         void finish() throws IOException {
-            writer.close();
+            this.writer.close();
         }
 
         @Override
         void abort() {
-            writer.abort();
+            this.writer.abort();
         }
     }
 
@@ -79,7 +104,7 @@ abstract sealed class AtlasImage permits AtlasImage.Png, AtlasImage.WebP {
         private int[] argb;
         private int rowsWritten;
 
-        WebP(Path path, int width, int height) {
+        WebP(final Path path, final int width, final int height) {
             this.path = path;
             this.width = width;
             this.height = height;
@@ -87,30 +112,34 @@ abstract sealed class AtlasImage permits AtlasImage.Png, AtlasImage.WebP {
         }
 
         @Override
-        void writeRows(byte[] rgba, int offset, int rows) {
-            int target = rowsWritten * width;
+        void writeRows(final byte[] rgba, final int offset, final int rows) {
+            final int target = this.rowsWritten * this.width;
             int source = offset;
-            for (int pixel = 0; pixel < rows * width; pixel++) {
-                argb[target + pixel] = (rgba[source + 3] & 0xFF) << 24 | (rgba[source] & 0xFF) << 16
-                        | (rgba[source + 1] & 0xFF) << 8 | (rgba[source + 2] & 0xFF);
-                source += 4;
+            for (int pixel = 0; pixel < rows * this.width; pixel++) {
+                this.argb[target + pixel] =
+                        (rgba[source + ALPHA_OFFSET] & BYTE_MASK) << ALPHA_SHIFT
+                                | (rgba[source] & BYTE_MASK) << RED_SHIFT
+                                | (rgba[source + 1] & BYTE_MASK) << GREEN_SHIFT
+                                | (rgba[source + 2] & BYTE_MASK);
+                source += Integer.BYTES;
             }
-            rowsWritten += rows;
+            this.rowsWritten += rows;
         }
 
         @Override
         void finish() throws IOException {
-            if (rowsWritten != height) {
-                throw new IllegalStateException("WebP finished after " + rowsWritten + " of " + height + " rows");
+            if (this.rowsWritten != this.height) {
+                throw new IllegalStateException(
+                        "WebP finished after " + this.rowsWritten + " of " + this.height + " rows");
             }
-            int[] pixels = argb;
-            argb = null;
-            WebPWriter.writeStill(path, pixels, width, height);
+            final int[] pixels = this.argb;
+            this.argb = null;
+            WebPWriter.writeStill(this.path, pixels, this.width, this.height);
         }
 
         @Override
         void abort() {
-            argb = null;
+            this.argb = null;
         }
     }
 }

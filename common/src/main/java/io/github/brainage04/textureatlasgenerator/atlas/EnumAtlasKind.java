@@ -1,6 +1,6 @@
 package io.github.brainage04.textureatlasgenerator.atlas;
 
-public enum AtlasKind {
+public enum EnumAtlasKind {
     VANILLA("Vanilla items", "vanilla_items", "vanilla"),
     SKYBLOCK_ALL("Hypixel SkyBlock — all items", "hypixel_skyblock_items", "skyblock-all"),
     SKYBLOCK_BAZAAR(
@@ -10,22 +10,22 @@ public enum AtlasKind {
     private final String fileStem;
     private final String commandName;
 
-    AtlasKind(String displayName, String fileStem, String commandName) {
+    EnumAtlasKind(final String displayName, final String fileStem, final String commandName) {
         this.displayName = displayName;
         this.fileStem = fileStem;
         this.commandName = commandName;
     }
 
     public String displayName() {
-        return displayName;
+        return this.displayName;
     }
 
     public String fileStem() {
-        return fileStem;
+        return this.fileStem;
     }
 
     public String commandName() {
-        return commandName;
+        return this.commandName;
     }
 
     public boolean usesPlayerHeads() {

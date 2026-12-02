@@ -5,24 +5,24 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.mojang.blaze3d.platform.NativeImage;
 import io.github.brainage04.textureatlasgenerator.image.WebPWriter;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import net.minecraft.data.AtlasIds;
-import net.minecraft.resources.Identifier;
-import net.minecraft.server.packs.resources.Resource;
-import net.minecraft.util.Util;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
+import net.minecraft.client.renderer.rendertype.TextureTransform;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.data.AtlasIds;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.util.Util;
 
 /**
- * Exports one atlas cell of the item enchantment glint as a looping animated WebP on a
- * transparent background, for drawing over website icons.
+ * Exports one atlas cell of the item enchantment glint as a looping animated WebP on a transparent
+ * background, for drawing over website icons.
  *
  * <p>The glint is computed exactly as 26.3 draws it on an item in the inventory, rather than
  * captured from the screen: the {@code enchanted_glint_item} texture (bilinear, repeating) is
@@ -31,22 +31,36 @@ import java.util.Optional;
  * ({@code SRC_COLOR, ONE}), which adds {@code (strength × texel)²} to the icon. The scroll repeats
  * every 330,000 {@code TextureTransform} units, which at the default glint speed is 82.5 s.
  *
- * <p>Each pixel stores that addition {@code C} as colour {@code C / max(C)} with alpha
- * {@code max(C)}, so {@code mix-blend-mode: plus-lighter} reproduces the in-game result exactly
- * and ordinary alpha blending gives a close approximation.
+ * <p>Each pixel stores that addition {@code C} as colour {@code C / max(C)} with alpha {@code
+ * max(C)}, so {@code mix-blend-mode: plus-lighter} reproduces the in-game result exactly and
+ * ordinary alpha blending gives a close approximation.
  */
 public final class GlintExporter {
     public static final int DEFAULT_PIXEL_SIZE = 64;
     public static final int FRAME_MILLIS = 50;
+
     /** One full loop of both glint layers at the default glint speed: 82.5 s. */
     public static final int FRAMES = 1650;
+
     public static final String FILE_STEM = "enchantment_glint";
 
+    static final double GLINT_STRENGTH = 0.75;
+
     private static final double GLINT_SPEED = 0.5;
-    private static final double GLINT_STRENGTH = 0.75;
+    private static final int COLOR_CHANNELS = 3;
+    private static final int MAX_CHANNEL = 255;
+    private static final float MAX_CHANNEL_FLOAT = MAX_CHANNEL;
+    private static final int PROGRESS_FRAME_INTERVAL = 50;
+    private static final double MILLIS_PER_SECOND = 1000.0;
+    private static final long GLINT_U_PERIOD_UNITS = 110000L;
+    private static final long GLINT_V_PERIOD_UNITS = 30000L;
+    private static final int SUPERSAMPLE_RESOLUTION = 32;
+    private static final double SAMPLE_CENTER_OFFSET = 0.5;
+    private static final double TEXEL_CENTER_OFFSET = 0.5;
     private static final double ROTATION = Math.PI / 18;
     private static final double SCALE = 8.0;
-    private static final Identifier REFERENCE_SPRITE = Identifier.withDefaultNamespace("item/enchanted_book");
+    private static final Identifier REFERENCE_SPRITE =
+            Identifier.withDefaultNamespace("item/enchanted_book");
 
     private final int pixelSize;
     private final float[] glint;
@@ -57,7 +71,12 @@ public final class GlintExporter {
     private final float u1;
     private final float v1;
 
-    private GlintExporter(int pixelSize, float[] glint, int glintWidth, int glintHeight, TextureAtlasSprite sprite) {
+    private GlintExporter(
+            final int pixelSize,
+            final float[] glint,
+            final int glintWidth,
+            final int glintHeight,
+            final TextureAtlasSprite sprite) {
         this.pixelSize = pixelSize;
         this.glint = glint;
         this.glintWidth = glintWidth;
@@ -68,32 +87,47 @@ public final class GlintExporter {
         this.v1 = sprite.getV1();
     }
 
-    public static boolean start(Minecraft client, int pixelSize, AtlasExporter.Listener listener) {
+    public static boolean start(
+            final Minecraft client, final int pixelSize, final AtlasExporter.IListener listener) {
         if (pixelSize < AtlasExporter.MIN_PIXEL_SIZE || pixelSize > AtlasExporter.MAX_PIXEL_SIZE) {
-            throw new IllegalArgumentException("Pixel size must be between "
-                    + AtlasExporter.MIN_PIXEL_SIZE + " and " + AtlasExporter.MAX_PIXEL_SIZE);
+            throw new IllegalArgumentException(
+                    "Pixel size must be between "
+                            + AtlasExporter.MIN_PIXEL_SIZE
+                            + " and "
+                            + AtlasExporter.MAX_PIXEL_SIZE);
         }
         if (!AtlasExporter.claim()) {
             return false;
         }
-        GlintExporter exporter;
+        final GlintExporter exporter;
         try {
-            TextureAtlasSprite sprite = client.getAtlasManager().getAtlasOrThrow(AtlasIds.ITEMS).getSprite(REFERENCE_SPRITE);
-            Optional<Resource> resource = client.getResourceManager().getResource(ItemFeatureRenderer.ENCHANTED_GLINT_ITEM);
+            final TextureAtlasSprite sprite =
+                    client.getAtlasManager()
+                            .getAtlasOrThrow(AtlasIds.ITEMS)
+                            .getSprite(REFERENCE_SPRITE);
+            final Optional<Resource> resource =
+                    client.getResourceManager()
+                            .getResource(ItemFeatureRenderer.ENCHANTED_GLINT_ITEM);
             if (resource.isEmpty()) {
-                throw new IllegalStateException("Missing " + ItemFeatureRenderer.ENCHANTED_GLINT_ITEM);
+                throw new IllegalStateException(
+                        "Missing " + ItemFeatureRenderer.ENCHANTED_GLINT_ITEM);
             }
-            try (InputStream in = resource.get().open(); NativeImage image = NativeImage.read(in)) {
-                int width = image.getWidth();
-                int height = image.getHeight();
-                float[] texels = new float[width * height * 3];
+            try (InputStream in = resource.get().open();
+                    NativeImage image = NativeImage.read(in)) {
+                final int width = image.getWidth();
+                final int height = image.getHeight();
+                final float[] texels = new float[width * height * COLOR_CHANNELS];
                 for (int y = 0; y < height; y++) {
                     for (int x = 0; x < width; x++) {
-                        int argb = image.getPixel(x, y);
-                        int at = (y * width + x) * 3;
-                        texels[at] = ((argb >>> 16) & 0xFF) / 255.0F;
-                        texels[at + 1] = ((argb >>> 8) & 0xFF) / 255.0F;
-                        texels[at + 2] = (argb & 0xFF) / 255.0F;
+                        final int argb = image.getPixel(x, y);
+                        final int at = (y * width + x) * COLOR_CHANNELS;
+                        texels[at] =
+                                ((argb >>> AtlasImage.RED_SHIFT) & AtlasImage.BYTE_MASK)
+                                        / MAX_CHANNEL_FLOAT;
+                        texels[at + 1] =
+                                ((argb >>> AtlasImage.GREEN_SHIFT) & AtlasImage.BYTE_MASK)
+                                        / MAX_CHANNEL_FLOAT;
+                        texels[at + 2] = (argb & AtlasImage.BYTE_MASK) / MAX_CHANNEL_FLOAT;
                     }
                 }
                 exporter = new GlintExporter(pixelSize, texels, width, height, sprite);
@@ -104,57 +138,89 @@ public final class GlintExporter {
             return true;
         }
 
-        Path directory = client.gameDirectory.toPath().resolve("texture-atlases");
-        String fileBase = FILE_STEM + '_' + pixelSize + 'x' + pixelSize;
-        listener.onProgress(new AtlasExporter.Progress(AtlasExporter.Stage.RENDERING, 0, FRAMES, "Rendering glint frames…"));
-        Util.backgroundExecutor().execute(() -> {
-            Path temporary = directory.resolve(fileBase + ".tmp.webp");
-            try {
-                AtlasExporter.Result result = exporter.write(directory, fileBase, temporary, completed ->
-                        client.schedule(() -> listener.onProgress(new AtlasExporter.Progress(
-                                AtlasExporter.Stage.RENDERING, completed, FRAMES, "Rendering glint frames…"))));
-                client.schedule(() -> {
-                    AtlasExporter.release();
-                    listener.onSuccess(result);
-                });
-            } catch (Throwable error) {
-                AtlasExporter.deleteQuietly(temporary);
-                client.schedule(() -> {
-                    AtlasExporter.release();
-                    listener.onFailure(error);
-                });
-            }
-        });
+        final Path directory = client.gameDirectory.toPath().resolve("texture-atlases");
+        final String fileBase = FILE_STEM + '_' + pixelSize + 'x' + pixelSize;
+        listener.onProgress(
+                new AtlasExporter.Progress(
+                        AtlasExporter.EnumStage.RENDERING, 0, FRAMES, "Rendering glint frames…"));
+        Util.backgroundExecutor()
+                .execute(
+                        () -> {
+                            final Path temporary = directory.resolve(fileBase + ".tmp.webp");
+                            try {
+                                final AtlasExporter.Result result =
+                                        exporter.write(
+                                                directory,
+                                                fileBase,
+                                                temporary,
+                                                completed ->
+                                                        client.schedule(
+                                                                () ->
+                                                                        listener.onProgress(
+                                                                                new AtlasExporter
+                                                                                        .Progress(
+                                                                                        AtlasExporter
+                                                                                                .EnumStage
+                                                                                                .RENDERING,
+                                                                                        completed,
+                                                                                        FRAMES,
+                                                                                        "Rendering glint frames…"))));
+                                client.schedule(
+                                        () -> {
+                                            AtlasExporter.release();
+                                            listener.onSuccess(result);
+                                        });
+                            } catch (Throwable error) {
+                                AtlasExporter.deleteQuietly(temporary);
+                                client.schedule(
+                                        () -> {
+                                            AtlasExporter.release();
+                                            listener.onFailure(error);
+                                        });
+                            }
+                        });
         return true;
     }
 
-    private interface FrameProgress {
+    private interface IFrameProgress {
         void completed(int frames);
     }
 
-    private AtlasExporter.Result write(Path directory, String fileBase, Path temporary, FrameProgress progress) throws IOException {
+    private AtlasExporter.Result write(
+            final Path directory,
+            final String fileBase,
+            final Path temporary,
+            final IFrameProgress progress)
+            throws IOException {
         Files.createDirectories(directory);
-        int[] frame = new int[pixelSize * pixelSize];
-        try (WebPWriter.Animation animation = new WebPWriter.Animation(temporary, pixelSize, pixelSize, 0)) {
+        final int[] frame = new int[this.pixelSize * this.pixelSize];
+        try (WebPWriter.Animation animation =
+                new WebPWriter.Animation(temporary, this.pixelSize, this.pixelSize, 0)) {
             for (int index = 0; index < FRAMES; index++) {
-                renderFrame((long) index * FRAME_MILLIS, frame);
+                this.renderFrame((long) index * FRAME_MILLIS, frame);
                 animation.addFrame(frame, FRAME_MILLIS);
-                if ((index + 1) % 50 == 0 || index + 1 == FRAMES) {
+                if ((index + 1) % PROGRESS_FRAME_INTERVAL == 0 || index + 1 == FRAMES) {
                     progress.completed(index + 1);
                 }
             }
         }
 
-        String imageName = fileBase + ".webp";
-        Path image = directory.resolve(imageName);
-        Path json = directory.resolve(fileBase + ".json");
-        Path css = directory.resolve(fileBase + ".css");
-        Path temporaryJson = directory.resolve(fileBase + ".json.tmp");
-        Path temporaryCss = directory.resolve(fileBase + ".css.tmp");
+        final String imageName = fileBase + ".webp";
+        final Path image = directory.resolve(imageName);
+        final Path json = directory.resolve(fileBase + ".json");
+        final Path css = directory.resolve(fileBase + ".css");
+        final Path temporaryJson = directory.resolve(fileBase + ".json.tmp");
+        final Path temporaryCss = directory.resolve(fileBase + ".css.tmp");
         try {
-            AtlasExporter.writeTemporary(temporaryJson, new GsonBuilder().setPrettyPrinting().disableHtmlEscaping()
-                    .create().toJson(description(imageName)) + '\n');
-            AtlasExporter.writeTemporary(temporaryCss, css(imageName));
+            AtlasExporter.writeTemporary(
+                    temporaryJson,
+                    new GsonBuilder()
+                                    .setPrettyPrinting()
+                                    .disableHtmlEscaping()
+                                    .create()
+                                    .toJson(this.description(imageName))
+                            + '\n');
+            AtlasExporter.writeTemporary(temporaryCss, this.css(imageName));
             AtlasExporter.replace(temporary, image);
             AtlasExporter.replace(temporaryJson, json);
             AtlasExporter.replace(temporaryCss, css);
@@ -163,101 +229,125 @@ public final class GlintExporter {
             AtlasExporter.deleteQuietly(temporaryCss);
         }
         return new AtlasExporter.Result(
-                "the " + (FRAMES * FRAME_MILLIS / 1000.0) + " s enchantment glint loop (" + FRAMES + " frames)",
+                "the "
+                        + (FRAMES * FRAME_MILLIS / MILLIS_PER_SECOND)
+                        + " s enchantment glint loop ("
+                        + FRAMES
+                        + " frames)",
                 List.of(image),
                 List.of(json, css),
                 directory);
     }
 
-    private void renderFrame(long millis, int[] argb) {
-        long units = (long) (millis * GLINT_SPEED * 8.0);
-        float offsetU = (float) (units % 110000L) / 110000.0F;
-        float offsetV = (float) (units % 30000L) / 30000.0F;
-        double cos = Math.cos(ROTATION);
-        double sin = Math.sin(ROTATION);
-        int samples = Math.max(1, Math.ceilDiv(32, pixelSize));
-        double[] sum = new double[3];
-        float[] texel = new float[3];
-        for (int y = 0; y < pixelSize; y++) {
-            for (int x = 0; x < pixelSize; x++) {
+    private void renderFrame(final long millis, final int[] argb) {
+        final long units =
+                (long) (millis * GLINT_SPEED * TextureTransform.MAX_ENCHANTMENT_GLINT_SPEED_MILLIS);
+        final float offsetU = (float) (units % GLINT_U_PERIOD_UNITS) / (float) GLINT_U_PERIOD_UNITS;
+        final float offsetV = (float) (units % GLINT_V_PERIOD_UNITS) / (float) GLINT_V_PERIOD_UNITS;
+        final double cos = Math.cos(ROTATION);
+        final double sin = Math.sin(ROTATION);
+        final int samples = Math.max(1, Math.ceilDiv(SUPERSAMPLE_RESOLUTION, this.pixelSize));
+        final double[] sum = new double[COLOR_CHANNELS];
+        final float[] texel = new float[COLOR_CHANNELS];
+        for (int y = 0; y < this.pixelSize; y++) {
+            for (int x = 0; x < this.pixelSize; x++) {
                 sum[0] = 0;
                 sum[1] = 0;
                 sum[2] = 0;
                 for (int sy = 0; sy < samples; sy++) {
-                    double v = v0 + (y + (sy + 0.5) / samples) / pixelSize * (v1 - v0);
+                    final double v =
+                            this.v0
+                                    + (y + (sy + SAMPLE_CENTER_OFFSET) / samples)
+                                            / this.pixelSize
+                                            * (this.v1 - this.v0);
                     for (int sx = 0; sx < samples; sx++) {
-                        double u = u0 + (x + (sx + 0.5) / samples) / pixelSize * (u1 - u0);
-                        double scaledU = u * SCALE;
-                        double scaledV = v * SCALE;
-                        double s = cos * scaledU - sin * scaledV - offsetU;
-                        double t = sin * scaledU + cos * scaledV + offsetV;
-                        sample(s, t, texel);
-                        for (int channel = 0; channel < 3; channel++) {
-                            double source = texel[channel] * GLINT_STRENGTH;
+                        final double u =
+                                this.u0
+                                        + (x + (sx + SAMPLE_CENTER_OFFSET) / samples)
+                                                / this.pixelSize
+                                                * (this.u1 - this.u0);
+                        final double scaledU = u * SCALE;
+                        final double scaledV = v * SCALE;
+                        final double s = cos * scaledU - sin * scaledV - offsetU;
+                        final double t = sin * scaledU + cos * scaledV + offsetV;
+                        this.sample(s, t, texel);
+                        for (int channel = 0; channel < COLOR_CHANNELS; channel++) {
+                            final double source = texel[channel] * GLINT_STRENGTH;
                             sum[channel] += source * source;
                         }
                     }
                 }
-                int red = toByte(sum[0] / (samples * samples));
-                int green = toByte(sum[1] / (samples * samples));
-                int blue = toByte(sum[2] / (samples * samples));
-                int alpha = Math.max(red, Math.max(green, blue));
-                argb[y * pixelSize + x] = alpha == 0 ? 0
-                        : alpha << 24 | unpremultiply(red, alpha) << 16 | unpremultiply(green, alpha) << 8 | unpremultiply(blue, alpha);
+                final int red = toByte(sum[0] / (samples * samples));
+                final int green = toByte(sum[1] / (samples * samples));
+                final int blue = toByte(sum[2] / (samples * samples));
+                final int alpha = Math.max(red, Math.max(green, blue));
+                argb[y * this.pixelSize + x] =
+                        alpha == 0
+                                ? 0
+                                : alpha << AtlasImage.ALPHA_SHIFT
+                                        | unpremultiply(red, alpha) << AtlasImage.RED_SHIFT
+                                        | unpremultiply(green, alpha) << AtlasImage.GREEN_SHIFT
+                                        | unpremultiply(blue, alpha);
             }
         }
     }
 
-    private void sample(double s, double t, float[] out) {
-        double x = s * glintWidth - 0.5;
-        double y = t * glintHeight - 0.5;
-        int x0 = (int) Math.floor(x);
-        int y0 = (int) Math.floor(y);
-        float fx = (float) (x - x0);
-        float fy = (float) (y - y0);
-        int left = Math.floorMod(x0, glintWidth);
-        int right = Math.floorMod(x0 + 1, glintWidth);
-        int top = Math.floorMod(y0, glintHeight);
-        int bottom = Math.floorMod(y0 + 1, glintHeight);
-        for (int channel = 0; channel < 3; channel++) {
-            float a = glint[(top * glintWidth + left) * 3 + channel];
-            float b = glint[(top * glintWidth + right) * 3 + channel];
-            float c = glint[(bottom * glintWidth + left) * 3 + channel];
-            float d = glint[(bottom * glintWidth + right) * 3 + channel];
+    private void sample(final double s, final double t, final float[] out) {
+        final double x = s * this.glintWidth - TEXEL_CENTER_OFFSET;
+        final double y = t * this.glintHeight - TEXEL_CENTER_OFFSET;
+        final int x0 = (int) Math.floor(x);
+        final int y0 = (int) Math.floor(y);
+        final float fx = (float) (x - x0);
+        final float fy = (float) (y - y0);
+        final int left = Math.floorMod(x0, this.glintWidth);
+        final int right = Math.floorMod(x0 + 1, this.glintWidth);
+        final int top = Math.floorMod(y0, this.glintHeight);
+        final int bottom = Math.floorMod(y0 + 1, this.glintHeight);
+        for (int channel = 0; channel < COLOR_CHANNELS; channel++) {
+            final float a = this.glint[(top * this.glintWidth + left) * COLOR_CHANNELS + channel];
+            final float b = this.glint[(top * this.glintWidth + right) * COLOR_CHANNELS + channel];
+            final float c =
+                    this.glint[(bottom * this.glintWidth + left) * COLOR_CHANNELS + channel];
+            final float d =
+                    this.glint[(bottom * this.glintWidth + right) * COLOR_CHANNELS + channel];
             out[channel] = (a + (b - a) * fx) * (1 - fy) + (c + (d - c) * fx) * fy;
         }
     }
 
-    private static int toByte(double value) {
-        return (int) Math.clamp(Math.round(value * 255.0), 0, 255);
+    private static int toByte(final double value) {
+        return (int) Math.clamp(Math.round(value * MAX_CHANNEL), 0, MAX_CHANNEL);
     }
 
-    private static int unpremultiply(int value, int alpha) {
-        return Math.min(255, (value * 255 + alpha / 2) / alpha);
+    private static int unpremultiply(final int value, final int alpha) {
+        return Math.min(MAX_CHANNEL, (value * MAX_CHANNEL + alpha / 2) / alpha);
     }
 
-    private JsonObject description(String imageName) {
-        JsonObject json = new JsonObject();
+    private JsonObject description(final String imageName) {
+        final JsonObject json = new JsonObject();
         json.addProperty("image", imageName);
-        json.addProperty("width", pixelSize);
-        json.addProperty("height", pixelSize);
+        json.addProperty("width", this.pixelSize);
+        json.addProperty("height", this.pixelSize);
         json.addProperty("frames", FRAMES);
         json.addProperty("frameMilliseconds", FRAME_MILLIS);
-        json.addProperty("loopSeconds", FRAMES * FRAME_MILLIS / 1000.0);
+        json.addProperty("loopSeconds", FRAMES * FRAME_MILLIS / MILLIS_PER_SECOND);
         json.addProperty("blend", "plus-lighter");
-        json.addProperty("usage", "Draw over an icon with mix-blend-mode: plus-lighter, masked by the icon's alpha "
-                + "(see the .css file). Each pixel's colour times its alpha is what Minecraft adds to the icon.");
-        JsonObject source = new JsonObject();
-        // The version the glint was cut from, not the running game's: SharedConstants.getCurrentVersion().name() is
-        // "Development Version" in a Loom dev run, where version.json is absent (DetectedVersion.java:20,46-50).
+        json.addProperty(
+                "usage",
+                "Draw over an icon with mix-blend-mode: plus-lighter, masked by the icon's alpha "
+                        + "(see the .css file). Each pixel's colour times its alpha is what Minecraft adds to the icon.");
+        final JsonObject source = new JsonObject();
+        // The version the glint was cut from, not the running game's:
+        // SharedConstants.getCurrentVersion().name() is
+        // "Development Version" in a Loom dev run, where version.json is absent
+        // (DetectedVersion.java:20,46-50).
         source.addProperty("minecraft", "26.3");
         source.addProperty("texture", ItemFeatureRenderer.ENCHANTED_GLINT_ITEM.toString());
         source.addProperty("sprite", REFERENCE_SPRITE.toString());
-        JsonArray uv = new JsonArray();
-        uv.add(u0);
-        uv.add(v0);
-        uv.add(u1);
-        uv.add(v1);
+        final JsonArray uv = new JsonArray();
+        uv.add(this.u0);
+        uv.add(this.v0);
+        uv.add(this.u1);
+        uv.add(this.v1);
         source.add("spriteUv", uv);
         source.addProperty("glintSpeed", GLINT_SPEED);
         source.addProperty("glintStrength", GLINT_STRENGTH);
@@ -265,9 +355,16 @@ public final class GlintExporter {
         return json;
     }
 
-    private String css(String imageName) {
-        return "/* " + imageName + ": the " + (FRAMES * FRAME_MILLIS / 1000.0) + " s Minecraft enchantment glint loop, "
-                + pixelSize + "x" + pixelSize + " px. Generated by Texture Atlas Generator.\n"
+    private String css(final String imageName) {
+        return "/* "
+                + imageName
+                + ": the "
+                + (FRAMES * FRAME_MILLIS / MILLIS_PER_SECOND)
+                + " s Minecraft enchantment glint loop, "
+                + this.pixelSize
+                + "x"
+                + this.pixelSize
+                + " px. Generated by Texture Atlas Generator.\n"
                 + "   Add the tag-glint class to an atlas icon, e.g.\n"
                 + "   <span class=\"vanilla_items vanilla_items-minecraft-diamond_sword tag-glint\"></span>.\n"
                 + "   The glint is confined to the icon through the atlas stylesheet's --tag-mask. */\n"
@@ -280,7 +377,9 @@ public final class GlintExporter {
                 + "  position: absolute;\n"
                 + "  inset: 0;\n"
                 + "  pointer-events: none;\n"
-                + "  background: url(\"" + imageName + "\") 0 0 / 100% 100% no-repeat;\n"
+                + "  background: url(\""
+                + imageName
+                + "\") 0 0 / 100% 100% no-repeat;\n"
                 + "  mix-blend-mode: plus-lighter;\n"
                 + "  -webkit-mask: var(--tag-mask);\n"
                 + "  mask: var(--tag-mask);\n"

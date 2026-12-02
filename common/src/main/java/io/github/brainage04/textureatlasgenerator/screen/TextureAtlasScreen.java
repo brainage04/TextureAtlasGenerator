@@ -3,9 +3,14 @@ package io.github.brainage04.textureatlasgenerator.screen;
 import io.github.brainage04.textureatlasgenerator.TextureAtlasGenerator;
 import io.github.brainage04.textureatlasgenerator.atlas.AtlasCatalog;
 import io.github.brainage04.textureatlasgenerator.atlas.AtlasExporter;
-import io.github.brainage04.textureatlasgenerator.atlas.AtlasKind;
 import io.github.brainage04.textureatlasgenerator.atlas.AtlasPreview;
+import io.github.brainage04.textureatlasgenerator.atlas.EnumAtlasKind;
 import io.github.brainage04.textureatlasgenerator.atlas.GlintExporter;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -13,30 +18,58 @@ import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.locale.Language;
 import net.minecraft.util.FormattedCharSequence;
 
-import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
-import java.util.Locale;
-
-public final class TextureAtlasScreen extends Screen implements AtlasExporter.Listener {
+public final class TextureAtlasScreen extends Screen implements AtlasExporter.IListener {
     private static final int CONTROL_HEIGHT = 20;
     private static final int PREVIEW_CELL = 36;
     private static final int PREVIEW_ITEM_SIZE = 32;
     private static final int PREVIEW_TOP = 90;
+    private static final int SIDE_MARGIN = 12;
+    private static final int CONTROLS_MAX_WIDTH = 520;
+    private static final int ATLAS_MIN_WIDTH = 96;
+    private static final int SIZE_CONTROLS_WIDTH = 215;
+    private static final int CONTROLS_TOP = 34;
+    private static final int CONTROL_GAP = 6;
+    private static final int SIZE_BUTTON_WIDTH = 20;
+    private static final int SIZE_INPUT_OFFSET = 22;
+    private static final int SIZE_INPUT_WIDTH = 50;
+    private static final int SIZE_MAX_DIGITS = 4;
+    private static final int INCREASE_BUTTON_OFFSET = 74;
+    private static final int EXPORT_BUTTON_OFFSET = 98;
+    private static final int EXPORT_BUTTON_WIDTH = 111;
+    private static final int CONTROL_ROW_SPACING = 26;
+    private static final int GLINT_BUTTON_WIDTH = 100;
+    private static final int TITLE_TOP = 14;
+    private static final int SIZE_UNIT_RIGHT_INSET = 14;
+    private static final int PREVIEW_BOTTOM_INSET = 54;
+    private static final int PROGRESS_MAX_WIDTH = 240;
+    private static final int PROGRESS_WIDTH_DIVISOR = 3;
+    private static final int PROGRESS_HALF_HEIGHT = 3;
+    private static final int STATUS_BOTTOM_INSET = 10;
+    private static final int STATUS_TEXT_BOTTOM_INSET = 36;
+    private static final int STATUS_LINE_HEIGHT = 10;
+    private static final int PERCENTAGE_SCALE = 100;
+    private static final int TITLE_COLOR = 0xFFFFFFFF;
+    private static final int MUTED_TEXT_COLOR = 0xFFA0A0A0;
+    private static final int PREVIEW_BACKGROUND_COLOR = 0x90000000;
+    private static final int HOVER_COLOR = 0x60FFFFFF;
+    private static final int PROGRESS_BACKGROUND_COLOR = 0xFF303030;
+    private static final int PROGRESS_FILL_COLOR = 0xFF4CAF50;
+    private static final int ERROR_TEXT_COLOR = 0xFFFF7070;
+    private static final int STATUS_TEXT_COLOR = 0xFFB0B0B0;
+    private static final int CHAT_ERROR_COLOR = 0xFF7070;
 
     private final Screen parent;
 
-    private AtlasKind selectedKind = AtlasKind.VANILLA;
+    private EnumAtlasKind selectedKind = EnumAtlasKind.VANILLA;
     private int pixelSize = AtlasExporter.DEFAULT_PIXEL_SIZE;
     private List<AtlasCatalog.Entry> catalog = List.of();
-    private AtlasKind catalogKind;
+    private EnumAtlasKind catalogKind;
     private int[] filtered = new int[0];
     private AtlasPreview preview;
     private int scrollRow;
@@ -47,7 +80,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
     private int glintExportOnOpen;
     private boolean controlsExporting;
 
-    private CycleButton<AtlasKind> atlasButton;
+    private CycleButton<EnumAtlasKind> atlasButton;
     private Button decreaseSizeButton;
     private Button increaseSizeButton;
     private EditBox sizeBox;
@@ -55,376 +88,490 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
     private Button glintButton;
     private EditBox searchBox;
 
-    public TextureAtlasScreen(Screen parent) {
+    public TextureAtlasScreen(final Screen parent) {
         super(Component.literal(TextureAtlasGenerator.MOD_NAME));
         this.parent = parent;
     }
 
-    public void setSelection(AtlasKind kind, int requestedPixelSize) {
-        selectedKind = kind;
-        pixelSize = Math.clamp(
-                requestedPixelSize,
-                AtlasExporter.MIN_PIXEL_SIZE,
-                AtlasExporter.MAX_PIXEL_SIZE
-        );
+    public void setSelection(final EnumAtlasKind kind, final int requestedPixelSize) {
+        this.selectedKind = kind;
+        this.pixelSize =
+                Math.clamp(
+                        requestedPixelSize,
+                        AtlasExporter.MIN_PIXEL_SIZE,
+                        AtlasExporter.MAX_PIXEL_SIZE);
     }
 
     public void startExportOnOpen() {
-        exportOnOpen = true;
+        this.exportOnOpen = true;
     }
 
-    public void startGlintExportOnOpen(int requestedPixelSize) {
-        setPixelSize(requestedPixelSize);
-        glintExportOnOpen = pixelSize;
+    public void startGlintExportOnOpen(final int requestedPixelSize) {
+        this.setPixelSize(requestedPixelSize);
+        this.glintExportOnOpen = this.pixelSize;
     }
 
     private void configurePreview() {
-        if (preview != null && !catalog.isEmpty()) {
-            preview.configure(selectedKind, catalog, pixelSize);
+        if (this.preview != null && !this.catalog.isEmpty()) {
+            this.preview.configure(this.selectedKind, this.catalog, this.pixelSize);
         }
     }
 
     @Override
     protected void init() {
-        String search = searchBox == null ? "" : searchBox.getValue();
-        if (preview == null) {
-            preview = new AtlasPreview(Minecraft.getInstance());
+        final String search = this.searchBox == null ? "" : this.searchBox.getValue();
+        if (this.preview == null) {
+            this.preview = new AtlasPreview(Minecraft.getInstance());
         }
-        int left = Math.max(12, width / 2 - 260);
-        int controlsWidth = Math.min(520, width - 24);
-        int typeWidth = Math.max(96, controlsWidth - 215);
-        int controlsY = 34;
+        final int left = Math.max(SIDE_MARGIN, this.width / 2 - CONTROLS_MAX_WIDTH / 2);
+        final int controlsWidth = Math.min(CONTROLS_MAX_WIDTH, this.width - SIDE_MARGIN * 2);
+        final int typeWidth = Math.max(ATLAS_MIN_WIDTH, controlsWidth - SIZE_CONTROLS_WIDTH);
+        final int controlsY = CONTROLS_TOP;
 
-        atlasButton = addRenderableWidget(CycleButton.builder(
-                        kind -> Component.literal(kind.displayName()),
-                        selectedKind
-                )
-                .withValues(List.of(AtlasKind.values()))
-                .create(
-                        left,
-                        controlsY,
-                        typeWidth,
-                        CONTROL_HEIGHT,
-                        Component.literal("Atlas"),
-                        (button, kind) -> {
-                            selectedKind = kind;
-                            reloadCatalog();
-                            updateControls();
-                        }
-                ));
+        this.atlasButton =
+                this.addRenderableWidget(
+                        CycleButton.builder(
+                                        kind -> Component.literal(kind.displayName()),
+                                        this.selectedKind)
+                                .withValues(List.of(EnumAtlasKind.values()))
+                                .create(
+                                        left,
+                                        controlsY,
+                                        typeWidth,
+                                        CONTROL_HEIGHT,
+                                        Component.literal("Atlas"),
+                                        (button, kind) -> {
+                                            this.selectedKind = kind;
+                                            this.reloadCatalog();
+                                            this.updateControls();
+                                        }));
 
-        int sizeX = left + typeWidth + 6;
-        decreaseSizeButton = addRenderableWidget(Button.builder(
-                Component.literal("−"),
-                button -> setPixelSize(Math.max(1, pixelSize / 2))
-        ).bounds(sizeX, controlsY, 20, CONTROL_HEIGHT).build());
-        sizeBox = addRenderableWidget(new EditBox(
-                font,
-                sizeX + 22,
-                controlsY,
-                50,
-                CONTROL_HEIGHT,
-                Component.literal("Pixel size")
-        ));
-        sizeBox.setMaxLength(4);
-        sizeBox.setValue(Integer.toString(pixelSize));
-        sizeBox.setResponder(this::onSizeTyped);
-        increaseSizeButton = addRenderableWidget(Button.builder(
-                Component.literal("+"),
-                button -> setPixelSize(pixelSize * 2)
-        ).bounds(sizeX + 74, controlsY, 20, CONTROL_HEIGHT).build());
-        exportButton = addRenderableWidget(Button.builder(
-                Component.literal("Export atlas"),
-                button -> export()
-        ).bounds(sizeX + 98, controlsY, 111, CONTROL_HEIGHT).build());
+        final int sizeX = left + typeWidth + CONTROL_GAP;
+        this.decreaseSizeButton =
+                this.addRenderableWidget(
+                        Button.builder(
+                                        Component.literal("−"),
+                                        button ->
+                                                this.setPixelSize(Math.max(1, this.pixelSize / 2)))
+                                .bounds(sizeX, controlsY, SIZE_BUTTON_WIDTH, CONTROL_HEIGHT)
+                                .build());
+        this.sizeBox =
+                this.addRenderableWidget(
+                        new EditBox(
+                                this.font,
+                                sizeX + SIZE_INPUT_OFFSET,
+                                controlsY,
+                                SIZE_INPUT_WIDTH,
+                                CONTROL_HEIGHT,
+                                Component.literal("Pixel size")));
+        this.sizeBox.setMaxLength(SIZE_MAX_DIGITS);
+        this.sizeBox.setValue(Integer.toString(this.pixelSize));
+        this.sizeBox.setResponder(this::onSizeTyped);
+        this.increaseSizeButton =
+                this.addRenderableWidget(
+                        Button.builder(
+                                        Component.literal("+"),
+                                        button -> this.setPixelSize(this.pixelSize * 2))
+                                .bounds(
+                                        sizeX + INCREASE_BUTTON_OFFSET,
+                                        controlsY,
+                                        SIZE_BUTTON_WIDTH,
+                                        CONTROL_HEIGHT)
+                                .build());
+        this.exportButton =
+                this.addRenderableWidget(
+                        Button.builder(Component.literal("Export atlas"), button -> this.export())
+                                .bounds(
+                                        sizeX + EXPORT_BUTTON_OFFSET,
+                                        controlsY,
+                                        EXPORT_BUTTON_WIDTH,
+                                        CONTROL_HEIGHT)
+                                .build());
 
-        int secondRowY = controlsY + 26;
-        int glintWidth = 100;
-        searchBox = addRenderableWidget(new EditBox(
-                font,
-                left,
-                secondRowY,
-                controlsWidth - glintWidth - 6,
-                CONTROL_HEIGHT,
-                Component.literal("Search atlas items")
-        ));
-        searchBox.setHint(Component.literal("Search by item name or identifier"));
-        searchBox.setValue(search);
-        searchBox.setResponder(ignored -> applySearch());
-        glintButton = addRenderableWidget(Button.builder(
-                Component.literal("Export glint"),
-                button -> exportGlint()
-        ).bounds(left + controlsWidth - glintWidth, secondRowY, glintWidth, CONTROL_HEIGHT)
-                .tooltip(Tooltip.create(Component.literal("Exports one cell of the 82.5 s enchantment glint loop, at the pixel size above, "
-                        + "as an animated WebP to draw over icons.")))
-                .build());
+        final int secondRowY = controlsY + CONTROL_ROW_SPACING;
+        final int glintWidth = GLINT_BUTTON_WIDTH;
+        this.searchBox =
+                this.addRenderableWidget(
+                        new EditBox(
+                                this.font,
+                                left,
+                                secondRowY,
+                                controlsWidth - glintWidth - CONTROL_GAP,
+                                CONTROL_HEIGHT,
+                                Component.literal("Search atlas items")));
+        this.searchBox.setHint(Component.literal("Search by item name or identifier"));
+        this.searchBox.setValue(search);
+        this.searchBox.setResponder(ignored -> this.applySearch());
+        this.glintButton =
+                this.addRenderableWidget(
+                        Button.builder(
+                                        Component.literal("Export glint"),
+                                        button -> this.exportGlint())
+                                .bounds(
+                                        left + controlsWidth - glintWidth,
+                                        secondRowY,
+                                        glintWidth,
+                                        CONTROL_HEIGHT)
+                                .tooltip(
+                                        Tooltip.create(
+                                                Component.literal(
+                                                        "Exports one cell of the 82.5 s enchantment glint loop, at the pixel size above, "
+                                                                + "as an animated WebP to draw over icons.")))
+                                .build());
 
         // init() runs again whenever resources reload; keep the catalog and search across it.
-        if (catalogKind != selectedKind) {
-            reloadCatalog();
+        if (this.catalogKind != this.selectedKind) {
+            this.reloadCatalog();
         } else {
-            applySearch();
-            configurePreview();
+            this.applySearch();
+            this.configurePreview();
         }
-        updateControls();
-        if (exportOnOpen) {
-            exportOnOpen = false;
-            export();
-        } else if (glintExportOnOpen > 0) {
-            glintExportOnOpen = 0;
-            exportGlint();
+        this.updateControls();
+        if (this.exportOnOpen) {
+            this.exportOnOpen = false;
+            this.export();
+        } else if (this.glintExportOnOpen > 0) {
+            this.glintExportOnOpen = 0;
+            this.exportGlint();
         }
     }
 
     private void reloadCatalog() {
         try {
-            catalog = AtlasCatalog.create(selectedKind);
-            catalogKind = selectedKind;
-            applySearch();
-            status = Component.literal(selectedKind.displayName() + ": " + catalog.size()
-                    + " items. The preview shows them as the export will draw them.");
-            statusIsError = false;
-            configurePreview();
+            this.catalog = AtlasCatalog.create(this.selectedKind);
+            this.catalogKind = this.selectedKind;
+            this.applySearch();
+            this.status =
+                    Component.literal(
+                            this.selectedKind.displayName()
+                                    + ": "
+                                    + this.catalog.size()
+                                    + " items. The preview shows them as the export will draw them.");
+            this.statusIsError = false;
+            this.configurePreview();
         } catch (Throwable error) {
-            catalog = List.of();
-            catalogKind = null;
-            filtered = new int[0];
-            reportFailure(error);
+            this.catalog = List.of();
+            this.catalogKind = null;
+            this.filtered = new int[0];
+            this.reportFailure(error);
         }
     }
 
     private void applySearch() {
-        String query = searchBox == null ? "" : searchBox.getValue().strip().toLowerCase(Locale.ROOT);
-        List<Integer> matches = new ArrayList<>();
-        for (int index = 0; index < catalog.size(); index++) {
-            if (query.isEmpty() || catalog.get(index).searchText().contains(query)) {
+        final String query =
+                this.searchBox == null
+                        ? ""
+                        : this.searchBox.getValue().strip().toLowerCase(Locale.ROOT);
+        final List<Integer> matches = new ArrayList<>();
+        for (int index = 0; index < this.catalog.size(); index++) {
+            if (query.isEmpty() || this.catalog.get(index).searchText().contains(query)) {
                 matches.add(index);
             }
         }
-        filtered = matches.stream().mapToInt(Integer::intValue).toArray();
-        scrollRow = 0;
+        this.filtered = matches.stream().mapToInt(Integer::intValue).toArray();
+        this.scrollRow = 0;
     }
 
-    private void setPixelSize(int requested) {
-        pixelSize = Math.clamp(requested, AtlasExporter.MIN_PIXEL_SIZE, AtlasExporter.MAX_PIXEL_SIZE);
-        if (sizeBox != null && !sizeBox.getValue().equals(Integer.toString(pixelSize))) {
-            sizeBox.setValue(Integer.toString(pixelSize));
+    private void setPixelSize(final int requested) {
+        this.pixelSize =
+                Math.clamp(requested, AtlasExporter.MIN_PIXEL_SIZE, AtlasExporter.MAX_PIXEL_SIZE);
+        if (this.sizeBox != null
+                && !this.sizeBox.getValue().equals(Integer.toString(this.pixelSize))) {
+            this.sizeBox.setValue(Integer.toString(this.pixelSize));
         }
-        configurePreview();
-        updateControls();
+        this.configurePreview();
+        this.updateControls();
     }
 
-    private void onSizeTyped(String value) {
-        if (value.matches("\\d{1,4}")) {
-            int typed = Integer.parseInt(value);
+    private void onSizeTyped(final String value) {
+        if (value.matches("\\d{1," + SIZE_MAX_DIGITS + "}")) {
+            final int typed = Integer.parseInt(value);
             if (typed >= AtlasExporter.MIN_PIXEL_SIZE && typed <= AtlasExporter.MAX_PIXEL_SIZE) {
-                pixelSize = typed;
-                configurePreview();
+                this.pixelSize = typed;
+                this.configurePreview();
             }
         }
-        updateControls();
+        this.updateControls();
     }
 
     private boolean sizeIsValid() {
-        return sizeBox == null || sizeBox.getValue().equals(Integer.toString(pixelSize));
+        return this.sizeBox == null
+                || this.sizeBox.getValue().equals(Integer.toString(this.pixelSize));
     }
 
     private void export() {
-        if (!sizeIsValid()) {
-            status = Component.literal("Pixel size must be between " + AtlasExporter.MIN_PIXEL_SIZE
-                    + " and " + AtlasExporter.MAX_PIXEL_SIZE + ".");
-            statusIsError = true;
+        if (!this.sizeIsValid()) {
+            this.status =
+                    Component.literal(
+                            "Pixel size must be between "
+                                    + AtlasExporter.MIN_PIXEL_SIZE
+                                    + " and "
+                                    + AtlasExporter.MAX_PIXEL_SIZE
+                                    + ".");
+            this.statusIsError = true;
             return;
         }
-        Minecraft client = Minecraft.getInstance();
-        if (!AtlasExporter.start(client, selectedKind, pixelSize, this)) {
-            status = Component.literal("Another atlas export is already running.");
-            statusIsError = true;
+        final Minecraft client = Minecraft.getInstance();
+        if (!AtlasExporter.start(client, this.selectedKind, this.pixelSize, this)) {
+            this.status = Component.literal("Another atlas export is already running.");
+            this.statusIsError = true;
         }
-        updateControls();
+        this.updateControls();
     }
 
     private void exportGlint() {
-        if (!sizeIsValid()) {
-            status = Component.literal("Pixel size must be between " + AtlasExporter.MIN_PIXEL_SIZE
-                    + " and " + AtlasExporter.MAX_PIXEL_SIZE + ".");
-            statusIsError = true;
+        if (!this.sizeIsValid()) {
+            this.status =
+                    Component.literal(
+                            "Pixel size must be between "
+                                    + AtlasExporter.MIN_PIXEL_SIZE
+                                    + " and "
+                                    + AtlasExporter.MAX_PIXEL_SIZE
+                                    + ".");
+            this.statusIsError = true;
             return;
         }
-        if (!GlintExporter.start(Minecraft.getInstance(), pixelSize, this)) {
-            status = Component.literal("Another atlas export is already running.");
-            statusIsError = true;
+        if (!GlintExporter.start(Minecraft.getInstance(), this.pixelSize, this)) {
+            this.status = Component.literal("Another atlas export is already running.");
+            this.statusIsError = true;
         }
-        updateControls();
+        this.updateControls();
     }
 
     private void updateControls() {
-        boolean exporting = AtlasExporter.isExporting();
-        controlsExporting = exporting;
-        if (atlasButton != null) {
-            atlasButton.active = !exporting;
-            decreaseSizeButton.active = !exporting && pixelSize > AtlasExporter.MIN_PIXEL_SIZE;
-            increaseSizeButton.active = !exporting && pixelSize < AtlasExporter.MAX_PIXEL_SIZE;
-            sizeBox.setEditable(!exporting);
-            exportButton.active = !exporting && !catalog.isEmpty() && sizeIsValid();
-            glintButton.active = !exporting && sizeIsValid();
-            searchBox.setEditable(!exporting);
+        final boolean exporting = AtlasExporter.isExporting();
+        this.controlsExporting = exporting;
+        if (this.atlasButton != null) {
+            this.atlasButton.active = !exporting;
+            this.decreaseSizeButton.active =
+                    !exporting && this.pixelSize > AtlasExporter.MIN_PIXEL_SIZE;
+            this.increaseSizeButton.active =
+                    !exporting && this.pixelSize < AtlasExporter.MAX_PIXEL_SIZE;
+            this.sizeBox.setEditable(!exporting);
+            this.exportButton.active = !exporting && !this.catalog.isEmpty() && this.sizeIsValid();
+            this.glintButton.active = !exporting && this.sizeIsValid();
+            this.searchBox.setEditable(!exporting);
         }
     }
 
     @Override
     public void tick() {
         super.tick();
-        if (controlsExporting != AtlasExporter.isExporting()) {
-            updateControls();
+        if (this.controlsExporting != AtlasExporter.isExporting()) {
+            this.updateControls();
         }
-        preview.tick();
+        this.preview.tick();
     }
 
     @Override
     public void removed() {
         super.removed();
-        if (preview != null) {
-            preview.close();
-            preview = null;
+        if (this.preview != null) {
+            this.preview.close();
+            this.preview = null;
         }
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        extractTransparentBackground(graphics);
+    public void extractRenderState(
+            final GuiGraphicsExtractor graphics,
+            final int mouseX,
+            final int mouseY,
+            final float delta) {
+        this.extractTransparentBackground(graphics);
         super.extractRenderState(graphics, mouseX, mouseY, delta);
 
-        graphics.centeredText(font, title, width / 2, 14, 0xFFFFFFFF);
-        graphics.text(font, "px", sizeBox.getX() + sizeBox.getWidth() - 14, sizeBox.getY() + 6, 0xFFA0A0A0);
+        graphics.centeredText(this.font, this.title, this.width / 2, TITLE_TOP, TITLE_COLOR);
+        graphics.text(
+                this.font,
+                "px",
+                this.sizeBox.getX() + this.sizeBox.getWidth() - SIZE_UNIT_RIGHT_INSET,
+                this.sizeBox.getY() + CONTROL_GAP,
+                MUTED_TEXT_COLOR);
 
-        renderPreview(graphics, mouseX, mouseY);
-        renderStatus(graphics);
+        this.renderPreview(graphics, mouseX, mouseY);
+        this.renderStatus(graphics);
     }
 
-    private void renderPreview(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        int left = 12;
-        int right = width - 12;
-        int top = PREVIEW_TOP;
-        int bottom = Math.max(top, height - 54);
-        int previewWidth = right - left;
-        int columns = Math.max(1, previewWidth / PREVIEW_CELL);
-        int visibleRows = Math.max(1, (bottom - top) / PREVIEW_CELL);
-        int totalRows = Math.ceilDiv(filtered.length, columns);
-        scrollRow = Math.clamp(scrollRow, 0, Math.max(0, totalRows - visibleRows));
+    private void renderPreview(
+            final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY) {
+        final int left = SIDE_MARGIN;
+        final int right = this.width - SIDE_MARGIN;
+        final int top = PREVIEW_TOP;
+        final int bottom = Math.max(top, this.height - PREVIEW_BOTTOM_INSET);
+        final int previewWidth = right - left;
+        final int columns = Math.max(1, previewWidth / PREVIEW_CELL);
+        final int visibleRows = Math.max(1, (bottom - top) / PREVIEW_CELL);
+        final int totalRows = Math.ceilDiv(this.filtered.length, columns);
+        this.scrollRow = Math.clamp(this.scrollRow, 0, Math.max(0, totalRows - visibleRows));
 
-        graphics.fill(left - 2, top - 2, right + 2, bottom + 2, 0x90000000);
+        graphics.fill(left - 2, top - 2, right + 2, bottom + 2, PREVIEW_BACKGROUND_COLOR);
         graphics.enableScissor(left, top, right, bottom);
-        int firstIndex = scrollRow * columns;
-        int visibleItems = visibleRows * columns;
-        int lastIndex = Math.min(filtered.length, firstIndex + visibleItems);
-        preview.show(Arrays.copyOfRange(filtered, Math.min(firstIndex, lastIndex), lastIndex),
+        final int firstIndex = this.scrollRow * columns;
+        final int visibleItems = visibleRows * columns;
+        final int lastIndex = Math.min(this.filtered.length, firstIndex + visibleItems);
+        this.preview.show(
+                Arrays.copyOfRange(this.filtered, Math.min(firstIndex, lastIndex), lastIndex),
                 PREVIEW_ITEM_SIZE * Minecraft.getInstance().getWindow().getGuiScale());
         for (int index = firstIndex; index < lastIndex; index++) {
-            int localIndex = index - firstIndex;
-            int row = localIndex / columns;
-            int column = localIndex % columns;
-            int x = left + column * PREVIEW_CELL + (PREVIEW_CELL - PREVIEW_ITEM_SIZE) / 2;
-            int y = top + row * PREVIEW_CELL + (PREVIEW_CELL - PREVIEW_ITEM_SIZE) / 2;
-            AtlasCatalog.Entry entry = catalog.get(filtered[index]);
-            preview.draw(graphics, filtered[index], x, y, PREVIEW_ITEM_SIZE);
+            final int localIndex = index - firstIndex;
+            final int row = localIndex / columns;
+            final int column = localIndex % columns;
+            final int x = left + column * PREVIEW_CELL + (PREVIEW_CELL - PREVIEW_ITEM_SIZE) / 2;
+            final int y = top + row * PREVIEW_CELL + (PREVIEW_CELL - PREVIEW_ITEM_SIZE) / 2;
+            final AtlasCatalog.Entry entry = this.catalog.get(this.filtered[index]);
+            this.preview.draw(graphics, this.filtered[index], x, y, PREVIEW_ITEM_SIZE);
 
-            if (mouseX >= x && mouseX < x + PREVIEW_ITEM_SIZE
-                    && mouseY >= y && mouseY < y + PREVIEW_ITEM_SIZE) {
-                graphics.fill(x - 1, y - 1, x + PREVIEW_ITEM_SIZE + 1, y + PREVIEW_ITEM_SIZE + 1, 0x60FFFFFF);
-                graphics.setTooltipForNextFrame(font, Component.literal(entry.label()), mouseX, mouseY);
+            if (mouseX >= x
+                    && mouseX < x + PREVIEW_ITEM_SIZE
+                    && mouseY >= y
+                    && mouseY < y + PREVIEW_ITEM_SIZE) {
+                graphics.fill(
+                        x - 1,
+                        y - 1,
+                        x + PREVIEW_ITEM_SIZE + 1,
+                        y + PREVIEW_ITEM_SIZE + 1,
+                        HOVER_COLOR);
+                graphics.setTooltipForNextFrame(
+                        this.font, Component.literal(entry.label()), mouseX, mouseY);
             }
         }
         graphics.disableScissor();
 
-        String count = filtered.length == catalog.size()
-                ? catalog.size() + " items"
-                : filtered.length + " of " + catalog.size() + " items";
-        String previewStatus = preview.status();
-        graphics.text(font, previewStatus == null ? count : count + " – " + previewStatus, left, bottom + 6, 0xFFA0A0A0);
+        final String count =
+                this.filtered.length == this.catalog.size()
+                        ? this.catalog.size() + " items"
+                        : this.filtered.length + " of " + this.catalog.size() + " items";
+        final String previewStatus = this.preview.status();
+        graphics.text(
+                this.font,
+                previewStatus == null ? count : count + " – " + previewStatus,
+                left,
+                bottom + CONTROL_GAP,
+                MUTED_TEXT_COLOR);
     }
 
-    private void renderStatus(GuiGraphicsExtractor graphics) {
-        int bottom = height - 10;
-        if (progress != null) {
-            int barWidth = Math.min(240, width / 3);
-            int barLeft = width - barWidth - 12;
-            graphics.fill(barLeft, bottom - 3, width - 12, bottom + 3, 0xFF303030);
-            int completedWidth = barWidth * progress.percentage() / 100;
-            graphics.fill(barLeft, bottom - 3, barLeft + completedWidth, bottom + 3, 0xFF4CAF50);
+    private void renderStatus(final GuiGraphicsExtractor graphics) {
+        final int bottom = this.height - STATUS_BOTTOM_INSET;
+        if (this.progress != null) {
+            final int barWidth = Math.min(PROGRESS_MAX_WIDTH, this.width / PROGRESS_WIDTH_DIVISOR);
+            final int barLeft = this.width - barWidth - SIDE_MARGIN;
+            graphics.fill(
+                    barLeft,
+                    bottom - PROGRESS_HALF_HEIGHT,
+                    this.width - SIDE_MARGIN,
+                    bottom + PROGRESS_HALF_HEIGHT,
+                    PROGRESS_BACKGROUND_COLOR);
+            final int completedWidth = barWidth * this.progress.percentage() / PERCENTAGE_SCALE;
+            graphics.fill(
+                    barLeft,
+                    bottom - PROGRESS_HALF_HEIGHT,
+                    barLeft + completedWidth,
+                    bottom + PROGRESS_HALF_HEIGHT,
+                    PROGRESS_FILL_COLOR);
         }
-        int color = statusIsError ? 0xFFFF7070 : 0xFFB0B0B0;
-        List<FormattedCharSequence> lines = font.split(status, width - 24);
+        final int color = this.statusIsError ? ERROR_TEXT_COLOR : STATUS_TEXT_COLOR;
+        List<FormattedCharSequence> lines =
+                this.font.split(this.status, this.width - SIDE_MARGIN * 2);
         if (lines.size() > 2) {
-            lines = List.of(lines.getFirst(), Language.getInstance().getVisualOrder(
-                    Component.literal("… (full message in chat)")));
+            lines =
+                    List.of(
+                            lines.getFirst(),
+                            Language.getInstance()
+                                    .getVisualOrder(Component.literal("… (full message in chat)")));
         }
         for (int line = 0; line < lines.size(); line++) {
-            graphics.centeredText(font, lines.get(line), width / 2, height - 36 + line * 10, color);
+            graphics.centeredText(
+                    this.font,
+                    lines.get(line),
+                    this.width / 2,
+                    this.height - STATUS_TEXT_BOTTOM_INSET + line * STATUS_LINE_HEIGHT,
+                    color);
         }
     }
 
     @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double horizontalAmount, double verticalAmount) {
+    public boolean mouseScrolled(
+            final double mouseX,
+            final double mouseY,
+            final double horizontalAmount,
+            final double verticalAmount) {
         if (super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)) {
             return true;
         }
-        if (mouseY >= PREVIEW_TOP && mouseY < height - 54 && verticalAmount != 0.0) {
-            scrollRow = Math.max(0, scrollRow - (int) Math.signum(verticalAmount));
+        if (mouseY >= PREVIEW_TOP
+                && mouseY < this.height - PREVIEW_BOTTOM_INSET
+                && verticalAmount != 0.0) {
+            this.scrollRow = Math.max(0, this.scrollRow - (int) Math.signum(verticalAmount));
             return true;
         }
         return false;
     }
 
     @Override
-    public void onProgress(AtlasExporter.Progress currentProgress) {
-        progress = currentProgress;
-        status = Component.literal(
-                currentProgress.message() + " " + currentProgress.completed() + '/' + currentProgress.total()
-        );
-        statusIsError = false;
-        updateControls();
+    public void onProgress(final AtlasExporter.Progress currentProgress) {
+        this.progress = currentProgress;
+        this.status =
+                Component.literal(
+                        currentProgress.message()
+                                + " "
+                                + currentProgress.completed()
+                                + '/'
+                                + currentProgress.total());
+        this.statusIsError = false;
+        this.updateControls();
     }
 
     @Override
-    public void onSuccess(AtlasExporter.Result result) {
-        progress = null;
-        status = Component.literal("Saved " + result.summary() + " to " + result.images().getFirst().getFileName()
-                + (result.images().size() > 1 ? " and " + (result.images().size() - 1) + " more pages." : "."));
-        statusIsError = false;
-        updateControls();
+    public void onSuccess(final AtlasExporter.Result result) {
+        this.progress = null;
+        this.status =
+                Component.literal(
+                        "Saved "
+                                + result.summary()
+                                + " to "
+                                + result.images().getFirst().getFileName()
+                                + (result.images().size() > 1
+                                        ? " and " + (result.images().size() - 1) + " more pages."
+                                        : "."));
+        this.statusIsError = false;
+        this.updateControls();
         announceSuccess(result);
     }
 
     @Override
-    public void onFailure(Throwable error) {
-        progress = null;
-        reportFailure(error);
-        updateControls();
+    public void onFailure(final Throwable error) {
+        this.progress = null;
+        this.reportFailure(error);
+        this.updateControls();
         announceFailure(error);
     }
 
-    private void reportFailure(Throwable error) {
-        status = Component.literal("Export failed: " + describe(error));
-        statusIsError = true;
+    private void reportFailure(final Throwable error) {
+        this.status = Component.literal("Export failed: " + describe(error));
+        this.statusIsError = true;
         TextureAtlasGenerator.LOGGER.error("Atlas generation failed", error);
     }
 
-    public static String describe(Throwable error) {
-        String message = error.getMessage();
+    public static String describe(final Throwable error) {
+        final String message = error.getMessage();
         return message == null || message.isBlank() ? error.getClass().getSimpleName() : message;
     }
 
-    public static void announceSuccess(AtlasExporter.Result result) {
-        List<Component> links = new ArrayList<>();
+    public static void announceSuccess(final AtlasExporter.Result result) {
+        final List<Component> links = new ArrayList<>();
         if (result.images().size() == 1) {
             links.add(openFileLink(result.images().getFirst()));
         } else {
             links.add(openFileLink(result.images().getFirst()));
-            links.add(openLink(result.directory(), "the other " + (result.images().size() - 1) + " pages"));
+            links.add(
+                    openLink(
+                            result.directory(),
+                            "the other " + (result.images().size() - 1) + " pages"));
         }
         result.mappings().forEach(path -> links.add(openFileLink(path)));
-        MutableComponent message = Component.literal("[Texture Atlas Generator] Saved " + result.summary() + ": ");
+        final MutableComponent message =
+                Component.literal("[Texture Atlas Generator] Saved " + result.summary() + ": ");
         for (int index = 0; index < links.size(); index++) {
             if (index > 0) {
                 message.append(Component.literal(index == links.size() - 1 ? " and " : ", "));
@@ -434,25 +581,32 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.Li
         Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(message);
     }
 
-    public static void announceFailure(Throwable error) {
-        Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(
-                Component.literal("[Texture Atlas Generator] Export failed: " + describe(error))
-                        .withStyle(style -> style.withColor(0xFF7070)));
+    public static void announceFailure(final Throwable error) {
+        Minecraft.getInstance()
+                .gui
+                .hud
+                .getChat()
+                .addClientSystemMessage(
+                        Component.literal(
+                                        "[Texture Atlas Generator] Export failed: "
+                                                + describe(error))
+                                .withStyle(style -> style.withColor(CHAT_ERROR_COLOR)));
     }
 
-    private static Component openFileLink(Path path) {
+    private static Component openFileLink(final Path path) {
         return openLink(path, path.getFileName().toString());
     }
 
-    private static Component openLink(Path path, String text) {
-        return Component.literal(text).withStyle(style -> style
-                .withUnderlined(true)
-                .withClickEvent(new ClickEvent.OpenFile(path))
-        );
+    private static Component openLink(final Path path, final String text) {
+        return Component.literal(text)
+                .withStyle(
+                        style ->
+                                style.withUnderlined(true)
+                                        .withClickEvent(new ClickEvent.OpenFile(path)));
     }
 
     @Override
     public void onClose() {
-        Minecraft.getInstance().gui.setScreen(parent);
+        Minecraft.getInstance().gui.setScreen(this.parent);
     }
 }
