@@ -261,7 +261,7 @@ public final class AtlasPreview implements AutoCloseable {
             this.texture.setPixels(image);
             this.texture.upload();
         } else {
-            this.texture = new DynamicTexture(() -> "Texture Atlas Generator preview", image);
+            this.texture = new DynamicTexture(() -> "TextureAtlasGenerator preview", image);
             this.client.getTextureManager().register(TEXTURE, this.texture);
             this.textureSide = side;
         }

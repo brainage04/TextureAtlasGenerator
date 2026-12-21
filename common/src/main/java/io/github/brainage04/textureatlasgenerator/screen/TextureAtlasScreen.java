@@ -579,7 +579,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
         }
         result.mappings().forEach(path -> links.add(openFileLink(path)));
         final MutableComponent message =
-                Component.literal("[Texture Atlas Generator] Saved " + result.summary() + ": ");
+                Component.literal("[TextureAtlasGenerator] Saved " + result.summary() + ": ");
         for (int index = 0; index < links.size(); index++) {
             if (index > 0) {
                 message.append(Component.literal(index == links.size() - 1 ? " and " : ", "));
@@ -596,7 +596,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
                 .getChat()
                 .addClientSystemMessage(
                         Component.literal(
-                                        "[Texture Atlas Generator] Export failed: "
+                                        "[TextureAtlasGenerator] Export failed: "
                                                 + describe(error))
                                 .withStyle(style -> style.withColor(CHAT_ERROR_COLOR)));
     }

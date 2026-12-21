@@ -6,7 +6,7 @@ issueTrackerURL="https://github.com/brainage04/TextureAtlasGenerator/issues"
 [[mods]]
 modId="textureatlasgenerator"
 version="${version}"
-displayName="Texture Atlas Generator"
+displayName="TextureAtlasGenerator"
 description='''Generate vanilla and Hypixel SkyBlock texture atlases.'''
 authors="brainage04"
 displayURL="https://github.com/brainage04/TextureAtlasGenerator"

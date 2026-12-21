@@ -204,7 +204,7 @@ final class AtlasItemRenderer {
         final GpuBuffer buffer =
                 RenderSystem.getDevice()
                         .createBuffer(
-                                () -> "Texture Atlas Generator readback",
+                                () -> "TextureAtlasGenerator readback",
                                 GpuBuffer.USAGE_COPY_DST | GpuBuffer.USAGE_MAP_READ,
                                 (long) target.width * target.height * Integer.BYTES);
 

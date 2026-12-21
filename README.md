@@ -1,6 +1,6 @@
-# Texture Atlas Generator
+# TextureAtlasGenerator
 
-Texture Atlas Generator is a client-side Fabric and NeoForge mod for Minecraft 26.3 that exports item-model texture atlases from inside Minecraft.
+TextureAtlasGenerator is a client-side Fabric and NeoForge mod for Minecraft 26.3 that exports item-model texture atlases from inside Minecraft.
 
 ## Features
 

@@ -1,4 +1,4 @@
 {
-  "key.category.textureatlasgenerator.general": "Texture Atlas Generator",
-  "key.textureatlasgenerator.open_screen": "Open Texture Atlas Generator"
+  "key.category.textureatlasgenerator.general": "TextureAtlasGenerator",
+  "key.textureatlasgenerator.open_screen": "Open TextureAtlasGenerator"
 }
