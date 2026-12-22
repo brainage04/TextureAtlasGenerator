@@ -3,7 +3,7 @@
 	"id": "${mod_id}",
 	"version": "${mod_version}",
 	"name": "${mod_name}",
-	"description": "Generate vanilla and Hypixel SkyBlock texture atlases.",
+	"description": "Exports vanilla and Hypixel SkyBlock item texture atlases",
 	"authors": ["brainage04"],
 	"contact": {
 		"homepage": "https://github.com/brainage04/TextureAtlasGenerator",
