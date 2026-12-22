@@ -236,6 +236,10 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
         }
     }
 
+    public Component status() {
+        return this.status;
+    }
+
     private void reloadCatalog() {
         try {
             this.catalog = AtlasCatalog.create(this.selectedKind);

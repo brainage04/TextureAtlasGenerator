@@ -30,6 +30,7 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -41,8 +42,21 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
     private static final List<String> EXTENSIONS = List.of(".webp", ".json", ".txt", ".css");
     private static final List<String> GLINT_EXTENSIONS = List.of(".webp", ".json", ".css");
 
+    /** Item components are only bound once a world has loaded, and the catalog needs them. */
+    private static void titleScreenAsksForAWorld(final ClientGameTestContext context) {
+        context.setScreen(() -> new TextureAtlasScreen(null));
+        final String status =
+                context.computeOnClient(
+                        client -> ((TextureAtlasScreen) client.gui.screen()).status().getString());
+        if (!status.contains("Join a world")) {
+            throw new AssertionError("Before any world the screen says: " + status);
+        }
+        context.setScreen(TitleScreen::new);
+    }
+
     @Override
     public void runTest(final ClientGameTestContext context) {
+        titleScreenAsksForAWorld(context);
         final Properties serverProperties = ClientGameTestServers.flatServerProperties();
         ClientGameTestServers.withDedicatedServer(
                 context,
