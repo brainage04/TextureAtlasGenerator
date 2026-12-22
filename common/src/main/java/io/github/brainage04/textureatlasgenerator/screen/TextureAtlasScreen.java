@@ -596,8 +596,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
                 .getChat()
                 .addClientSystemMessage(
                         Component.literal(
-                                        "[TextureAtlasGenerator] Export failed: "
-                                                + describe(error))
+                                        "[TextureAtlasGenerator] Export failed: " + describe(error))
                                 .withStyle(style -> style.withColor(CHAT_ERROR_COLOR)));
     }
 
