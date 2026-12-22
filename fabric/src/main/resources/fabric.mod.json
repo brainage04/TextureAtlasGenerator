@@ -17,7 +17,7 @@
 		"modmenu": ["io.github.brainage04.textureatlasgenerator.modmenu.ModMenuIntegration"]
 	},
 	"depends": {
-		"fabricloader": ">=${loader_version}",
+		"fabricloader": ">=0.19.5",
 		"minecraft": "~${minecraft_version}",
 		"java": ">=${java_version}",
 		"fabric-api": "*"

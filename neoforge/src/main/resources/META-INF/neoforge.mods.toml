@@ -15,7 +15,7 @@ iconFile="assets/textureatlasgenerator/icon.png"
 [[dependencies.textureatlasgenerator]]
 modId="neoforge"
 type="required"
-versionRange="[${neoforge_version},)"
+versionRange="[26.3.0.99,)"
 ordering="NONE"
 side="CLIENT"
 
