@@ -19,11 +19,13 @@ import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.Items;
 
 public final class TextureAtlasScreen extends Screen implements AtlasExporter.IListener {
     private static final int CONTROL_HEIGHT = 20;
@@ -241,6 +243,10 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
     }
 
     private void reloadCatalog() {
+        if (!BuiltInRegistries.ITEM.wrapAsHolder(Items.STONE).areComponentsBound()) {
+            this.status = Component.literal("Join a world to load the items.");
+            return;
+        }
         try {
             this.catalog = AtlasCatalog.create(this.selectedKind);
             this.catalogKind = this.selectedKind;
