@@ -9,8 +9,11 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.IntConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.feature.ItemFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.TextureTransform;
@@ -89,14 +92,7 @@ public final class GlintExporter {
 
     public static boolean start(
             final Minecraft client, final int pixelSize, final AtlasExporter.IListener listener) {
-        if (pixelSize < AtlasExporter.MIN_PIXEL_SIZE || pixelSize > AtlasExporter.MAX_PIXEL_SIZE) {
-            throw new IllegalArgumentException(
-                    "Pixel size must be between "
-                            + AtlasExporter.MIN_PIXEL_SIZE
-                            + " and "
-                            + AtlasExporter.MAX_PIXEL_SIZE);
-        }
-        if (!AtlasExporter.claim()) {
+        if (!AtlasExporter.claim(pixelSize)) {
             return false;
         }
         final GlintExporter exporter;
@@ -138,7 +134,7 @@ public final class GlintExporter {
             return true;
         }
 
-        final Path directory = client.gameDirectory.toPath().resolve("texture-atlases");
+        final Path directory = AtlasExporter.outputDirectory(client);
         final String fileBase = FILE_STEM + '_' + pixelSize + 'x' + pixelSize;
         listener.onProgress(
                 new AtlasExporter.Progress(
@@ -182,15 +178,11 @@ public final class GlintExporter {
         return true;
     }
 
-    private interface IFrameProgress {
-        void completed(int frames);
-    }
-
     private AtlasExporter.Result write(
             final Path directory,
             final String fileBase,
             final Path temporary,
-            final IFrameProgress progress)
+            final IntConsumer progress)
             throws IOException {
         Files.createDirectories(directory);
         final int[] frame = new int[this.pixelSize * this.pixelSize];
@@ -200,34 +192,25 @@ public final class GlintExporter {
                 this.renderFrame((long) index * FRAME_MILLIS, frame);
                 animation.addFrame(frame, FRAME_MILLIS);
                 if ((index + 1) % PROGRESS_FRAME_INTERVAL == 0 || index + 1 == FRAMES) {
-                    progress.completed(index + 1);
+                    progress.accept(index + 1);
                 }
             }
         }
 
         final String imageName = fileBase + ".webp";
         final Path image = directory.resolve(imageName);
-        final Path json = directory.resolve(fileBase + ".json");
-        final Path css = directory.resolve(fileBase + ".css");
-        final Path temporaryJson = directory.resolve(fileBase + ".json.tmp");
-        final Path temporaryCss = directory.resolve(fileBase + ".css.tmp");
-        try {
-            AtlasExporter.writeTemporary(
-                    temporaryJson,
-                    new GsonBuilder()
-                                    .setPrettyPrinting()
-                                    .disableHtmlEscaping()
-                                    .create()
-                                    .toJson(this.description(imageName))
-                            + '\n');
-            AtlasExporter.writeTemporary(temporaryCss, this.css(imageName));
-            AtlasExporter.replace(temporary, image);
-            AtlasExporter.replace(temporaryJson, json);
-            AtlasExporter.replace(temporaryCss, css);
-        } finally {
-            AtlasExporter.deleteQuietly(temporaryJson);
-            AtlasExporter.deleteQuietly(temporaryCss);
-        }
+        final Map<String, String> texts = new LinkedHashMap<>();
+        texts.put(
+                fileBase + ".json",
+                new GsonBuilder()
+                                .setPrettyPrinting()
+                                .disableHtmlEscaping()
+                                .create()
+                                .toJson(this.description(imageName))
+                        + '\n');
+        texts.put(fileBase + ".css", this.css(imageName));
+        final List<Path> written =
+                AtlasExporter.publish(directory, List.of(temporary), List.of(image), texts);
         return new AtlasExporter.Result(
                 "the "
                         + (FRAMES * FRAME_MILLIS / MILLIS_PER_SECOND)
@@ -235,7 +218,7 @@ public final class GlintExporter {
                         + FRAMES
                         + " frames)",
                 List.of(image),
-                List.of(json, css),
+                written,
                 directory);
     }
 

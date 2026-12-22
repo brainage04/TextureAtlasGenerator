@@ -1,5 +1,6 @@
 package io.github.brainage04.textureatlasgenerator.atlas;
 
+import com.google.common.math.IntMath;
 import com.mojang.blaze3d.pipeline.MainTarget;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
@@ -33,14 +34,9 @@ final class AtlasItemRenderer {
         if (pixelSize >= GuiRenderer.DEFAULT_ITEM_SIZE) {
             return pixelSize;
         }
-        int a = GuiRenderer.DEFAULT_ITEM_SIZE;
-        int b = pixelSize;
-        while (b != 0) {
-            final int t = a % b;
-            a = b;
-            b = t;
-        }
-        return GuiRenderer.DEFAULT_ITEM_SIZE / a * pixelSize;
+        return GuiRenderer.DEFAULT_ITEM_SIZE
+                / IntMath.gcd(GuiRenderer.DEFAULT_ITEM_SIZE, pixelSize)
+                * pixelSize;
     }
 
     static void downsample(
@@ -144,7 +140,7 @@ final class AtlasItemRenderer {
         final int renderScale = Math.max(1, Math.ceilDiv(pixelSize, GuiRenderer.DEFAULT_ITEM_SIZE));
         // The extractor's initial scissor comes from these methods, not WindowRenderState.
         final GuiGraphicsExtractor graphics =
-                new GuiGraphicsExtractor(AtlasItemRenderer.this.client, renderState, 0, 0) {
+                new GuiGraphicsExtractor(this.client, renderState, 0, 0) {
                     @Override
                     public int guiWidth() {
                         return Math.ceilDiv(target.width, renderScale);

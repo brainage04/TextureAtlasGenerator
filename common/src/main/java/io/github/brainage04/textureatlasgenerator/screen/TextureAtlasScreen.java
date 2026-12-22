@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -98,11 +99,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
 
     public void setSelection(final EnumAtlasKind kind, final int requestedPixelSize) {
         this.selectedKind = kind;
-        this.pixelSize =
-                Math.clamp(
-                        requestedPixelSize,
-                        AtlasExporter.MIN_PIXEL_SIZE,
-                        AtlasExporter.MAX_PIXEL_SIZE);
+        this.setPixelSize(requestedPixelSize);
     }
 
     public void startExportOnOpen() {
@@ -303,26 +300,17 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
     }
 
     private void export() {
-        if (!this.sizeIsValid()) {
-            this.status =
-                    Component.literal(
-                            "Pixel size must be between "
-                                    + AtlasExporter.MIN_PIXEL_SIZE
-                                    + " and "
-                                    + AtlasExporter.MAX_PIXEL_SIZE
-                                    + ".");
-            this.statusIsError = true;
-            return;
-        }
-        final Minecraft client = Minecraft.getInstance();
-        if (!AtlasExporter.start(client, this.selectedKind, this.pixelSize, this)) {
-            this.status = Component.literal("Another atlas export is already running.");
-            this.statusIsError = true;
-        }
-        this.updateControls();
+        this.start(
+                () ->
+                        AtlasExporter.start(
+                                Minecraft.getInstance(), this.selectedKind, this.pixelSize, this));
     }
 
     private void exportGlint() {
+        this.start(() -> GlintExporter.start(Minecraft.getInstance(), this.pixelSize, this));
+    }
+
+    private void start(final BooleanSupplier exporter) {
         if (!this.sizeIsValid()) {
             this.status =
                     Component.literal(
@@ -334,7 +322,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
             this.statusIsError = true;
             return;
         }
-        if (!GlintExporter.start(Minecraft.getInstance(), this.pixelSize, this)) {
+        if (!exporter.getAsBoolean()) {
             this.status = Component.literal("Another atlas export is already running.");
             this.statusIsError = true;
         }
@@ -568,10 +556,8 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
 
     public static void announceSuccess(final AtlasExporter.Result result) {
         final List<Component> links = new ArrayList<>();
-        if (result.images().size() == 1) {
-            links.add(openFileLink(result.images().getFirst()));
-        } else {
-            links.add(openFileLink(result.images().getFirst()));
+        links.add(openFileLink(result.images().getFirst()));
+        if (result.images().size() > 1) {
             links.add(
                     openLink(
                             result.directory(),

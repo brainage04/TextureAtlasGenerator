@@ -16,7 +16,6 @@ import net.minecraft.world.item.ItemStack;
 public final class AtlasPreview implements AutoCloseable {
     private static final Identifier TEXTURE =
             Identifier.fromNamespaceAndPath(TextureAtlasGenerator.MOD_ID, "atlas_preview");
-    private static final int MAX_TILE_SIZE = 4096;
 
     private final Minecraft client;
     private final AtlasItemRenderer renderer;
@@ -135,7 +134,7 @@ public final class AtlasPreview implements AutoCloseable {
         final int side = columns * cellPixels;
         final byte[] pixels =
                 new byte[Math.multiplyExact(Math.multiplyExact(side, side), Integer.BYTES)];
-        final int tileColumns = Math.max(1, MAX_TILE_SIZE / renderSize);
+        final int tileColumns = Math.max(1, AtlasExporter.MAX_TILE_SIZE / renderSize);
         this.renderTile(
                 indices, 0, tileColumns, renderSize, cellPixels, columns, pixels, requested);
     }

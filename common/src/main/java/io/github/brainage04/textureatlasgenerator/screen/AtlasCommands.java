@@ -6,6 +6,7 @@ import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import io.github.brainage04.textureatlasgenerator.atlas.AtlasExporter;
 import io.github.brainage04.textureatlasgenerator.atlas.EnumAtlasKind;
 import io.github.brainage04.textureatlasgenerator.atlas.GlintExporter;
+import java.util.function.IntUnaryOperator;
 import net.minecraft.client.Minecraft;
 
 public final class AtlasCommands {
@@ -16,58 +17,42 @@ public final class AtlasCommands {
                 LiteralArgumentBuilder.<S>literal("atlas")
                         .executes(context -> AtlasScreens.open(client(), null, 0))
                         .then(
-                                AtlasCommands.<S>pixels()
-                                        .executes(
-                                                context ->
-                                                        AtlasScreens.open(
-                                                                client(),
-                                                                EnumAtlasKind.VANILLA,
-                                                                IntegerArgumentType.getInteger(
-                                                                        context, "pixels"))));
+                                pixels(
+                                        size ->
+                                                AtlasScreens.open(
+                                                        client(), EnumAtlasKind.VANILLA, size)));
         for (EnumAtlasKind kind : EnumAtlasKind.values()) {
             atlas.then(
-                    LiteralArgumentBuilder.<S>literal(kind.commandName())
-                            .executes(
-                                    context ->
-                                            AtlasScreens.open(
-                                                    client(),
-                                                    kind,
-                                                    AtlasExporter.DEFAULT_PIXEL_SIZE))
-                            .then(
-                                    AtlasCommands.<S>pixels()
-                                            .executes(
-                                                    context ->
-                                                            AtlasScreens.open(
-                                                                    client(),
-                                                                    kind,
-                                                                    IntegerArgumentType.getInteger(
-                                                                            context, "pixels")))));
+                    export(
+                            kind.commandName(),
+                            AtlasExporter.DEFAULT_PIXEL_SIZE,
+                            size -> AtlasScreens.open(client(), kind, size)));
         }
-        atlas.then(
-                LiteralArgumentBuilder.<S>literal("glint")
-                        .executes(
-                                context ->
-                                        AtlasScreens.openGlint(
-                                                client(), GlintExporter.DEFAULT_PIXEL_SIZE))
-                        .then(
-                                AtlasCommands.<S>pixels()
-                                        .executes(
-                                                context ->
-                                                        AtlasScreens.openGlint(
-                                                                client(),
-                                                                IntegerArgumentType.getInteger(
-                                                                        context, "pixels")))));
-        return atlas;
+        return atlas.then(
+                export(
+                        "glint",
+                        GlintExporter.DEFAULT_PIXEL_SIZE,
+                        size -> AtlasScreens.openGlint(client(), size)));
+    }
+
+    private static <S> LiteralArgumentBuilder<S> export(
+            final String name, final int defaultSize, final IntUnaryOperator open) {
+        return LiteralArgumentBuilder.<S>literal(name)
+                .executes(context -> open.applyAsInt(defaultSize))
+                .then(pixels(open));
+    }
+
+    private static <S> RequiredArgumentBuilder<S, Integer> pixels(final IntUnaryOperator open) {
+        return RequiredArgumentBuilder.<S, Integer>argument(
+                        "pixels",
+                        IntegerArgumentType.integer(
+                                AtlasExporter.MIN_PIXEL_SIZE, AtlasExporter.MAX_PIXEL_SIZE))
+                .executes(
+                        context ->
+                                open.applyAsInt(IntegerArgumentType.getInteger(context, "pixels")));
     }
 
     private static Minecraft client() {
         return Minecraft.getInstance();
-    }
-
-    private static <S> RequiredArgumentBuilder<S, Integer> pixels() {
-        return RequiredArgumentBuilder.argument(
-                "pixels",
-                IntegerArgumentType.integer(
-                        AtlasExporter.MIN_PIXEL_SIZE, AtlasExporter.MAX_PIXEL_SIZE));
     }
 }

@@ -3,14 +3,15 @@ package io.github.brainage04.textureatlasgenerator.atlas;
 import com.google.gson.JsonObject;
 import io.github.brainage04.textureatlasgenerator.TextureAtlasGenerator;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -28,7 +29,7 @@ public final class AtlasExporter {
     public static final int MAX_PIXEL_SIZE = 1024;
     public static final int DEFAULT_PIXEL_SIZE = 256;
 
-    private static final int MAX_TILE_SIZE = 4096;
+    static final int MAX_TILE_SIZE = 4096;
     private static final int MAX_BAND_HEIGHT = 2048;
     private static final int SKIN_PROGRESS_INTERVAL = 16;
     private static final int PERCENTAGE_SCALE = 100;
@@ -75,10 +76,14 @@ public final class AtlasExporter {
         this.layout = AtlasLayout.of(this.entries.size(), pixelSize);
         this.renderSize = AtlasItemRenderer.renderSize(pixelSize);
         this.skins = kind.usesPlayerHeads() ? new PlayerHeadSkins(client, this.entries) : null;
-        this.outputDirectory = client.gameDirectory.toPath().resolve("texture-atlases");
+        this.outputDirectory = outputDirectory(client);
         this.fileBase = fileBase(kind, pixelSize);
         this.format = AtlasImage.choose(this.layout.pages().getFirst().side(pixelSize));
         this.stacks = this.entries.stream().map(AtlasCatalog.Entry::stack).toList();
+    }
+
+    static Path outputDirectory(final Minecraft client) {
+        return client.gameDirectory.toPath().resolve("texture-atlases");
     }
 
     public static String fileBase(final EnumAtlasKind kind, final int pixelSize) {
@@ -90,11 +95,7 @@ public final class AtlasExporter {
             final EnumAtlasKind kind,
             final int pixelSize,
             final IListener listener) {
-        if (pixelSize < MIN_PIXEL_SIZE || pixelSize > MAX_PIXEL_SIZE) {
-            throw new IllegalArgumentException(
-                    "Pixel size must be between " + MIN_PIXEL_SIZE + " and " + MAX_PIXEL_SIZE);
-        }
-        if (!EXPORTING.compareAndSet(false, true)) {
+        if (!claim(pixelSize)) {
             return false;
         }
 
@@ -102,7 +103,7 @@ public final class AtlasExporter {
         try {
             exporter = new AtlasExporter(client, kind, pixelSize, listener);
         } catch (Throwable error) {
-            EXPORTING.set(false);
+            release();
             listener.onFailure(error);
             return true;
         }
@@ -114,7 +115,11 @@ public final class AtlasExporter {
         return EXPORTING.get();
     }
 
-    static boolean claim() {
+    static boolean claim(final int pixelSize) {
+        if (pixelSize < MIN_PIXEL_SIZE || pixelSize > MAX_PIXEL_SIZE) {
+            throw new IllegalArgumentException(
+                    "Pixel size must be between " + MIN_PIXEL_SIZE + " and " + MAX_PIXEL_SIZE);
+        }
         return EXPORTING.compareAndSet(false, true);
     }
 
@@ -156,15 +161,7 @@ public final class AtlasExporter {
                                         () ->
                                                 this.run(
                                                         () -> {
-                                                            if (error != null) {
-                                                                throw error
-                                                                                instanceof
-                                                                                RuntimeException
-                                                                                        runtime
-                                                                        ? runtime
-                                                                        : new IllegalStateException(
-                                                                                error);
-                                                            }
+                                                            rethrow(error);
                                                             this.openPage(0);
                                                         })));
     }
@@ -271,13 +268,7 @@ public final class AtlasExporter {
                                 (pixels, width, height, error) ->
                                         this.run(
                                                 () -> {
-                                                    if (error != null) {
-                                                        throw error
-                                                                        instanceof
-                                                                        RuntimeException runtime
-                                                                ? runtime
-                                                                : new IllegalStateException(error);
-                                                    }
+                                                    rethrow(error);
                                                     AtlasItemRenderer.downsample(
                                                             pixels,
                                                             width,
@@ -355,34 +346,21 @@ public final class AtlasExporter {
         Util.ioPool()
                 .execute(
                         () -> {
-                            final List<Path> temporaryMappings =
-                                    List.of(
-                                            this.outputDirectory.resolve(
-                                                    this.fileBase + ".json.tmp"),
-                                            this.outputDirectory.resolve(
-                                                    this.fileBase + ".txt.tmp"),
-                                            this.outputDirectory.resolve(
-                                                    this.fileBase + ".css.tmp"));
                             try {
-                                final Path json =
-                                        this.outputDirectory.resolve(this.fileBase + ".json");
-                                final Path text =
-                                        this.outputDirectory.resolve(this.fileBase + ".txt");
-                                final Path css =
-                                        this.outputDirectory.resolve(this.fileBase + ".css");
-                                writeTemporary(temporaryMappings.get(0), mappings.json());
-                                writeTemporary(temporaryMappings.get(1), mappings.text());
-                                writeTemporary(temporaryMappings.get(2), mappings.css());
-                                final List<Path> images = new ArrayList<>();
-                                for (int index = 0; index < imageNames.size(); index++) {
-                                    final Path imagePath =
-                                            this.outputDirectory.resolve(imageNames.get(index));
-                                    replace(this.temporaryImages.get(index), imagePath);
-                                    images.add(imagePath);
-                                }
-                                replace(temporaryMappings.get(0), json);
-                                replace(temporaryMappings.get(1), text);
-                                replace(temporaryMappings.get(2), css);
+                                final Map<String, String> texts = new LinkedHashMap<>();
+                                texts.put(this.fileBase + ".json", mappings.json());
+                                texts.put(this.fileBase + ".txt", mappings.text());
+                                texts.put(this.fileBase + ".css", mappings.css());
+                                final List<Path> images =
+                                        imageNames.stream()
+                                                .map(this.outputDirectory::resolve)
+                                                .toList();
+                                final List<Path> written =
+                                        publish(
+                                                this.outputDirectory,
+                                                this.temporaryImages,
+                                                images,
+                                                texts);
                                 this.deleteStaleImages(imageNames);
                                 final int pageSide =
                                         this.layout.pages().getFirst().side(this.pixelSize);
@@ -403,24 +381,52 @@ public final class AtlasExporter {
                                                                 + this.format.fallbackReason())
                                                 + ")";
                                 final Result result =
-                                        new Result(
-                                                summary,
-                                                List.copyOf(images),
-                                                List.of(json, text, css),
-                                                this.outputDirectory);
+                                        new Result(summary, images, written, this.outputDirectory);
                                 this.client.schedule(() -> this.finish(result, null));
                             } catch (Throwable error) {
-                                temporaryMappings.forEach(AtlasExporter::deleteQuietly);
                                 this.client.schedule(() -> this.fail(error));
                             }
                         });
     }
 
-    static void writeTemporary(final Path temporary, final String contents) throws IOException {
-        Files.writeString(temporary, contents, StandardCharsets.UTF_8);
+    private static void rethrow(final Throwable error) {
+        if (error != null) {
+            throw error instanceof RuntimeException runtime
+                    ? runtime
+                    : new IllegalStateException(error);
+        }
     }
 
-    static void replace(final Path source, final Path destination) throws IOException {
+    /**
+     * Replaces an export's files only once every new one is written, and returns the paths of
+     * {@code texts}, a map from file name to contents.
+     */
+    static List<Path> publish(
+            final Path directory,
+            final List<Path> temporaryImages,
+            final List<Path> images,
+            final Map<String, String> texts)
+            throws IOException {
+        final Map<Path, Path> written = new LinkedHashMap<>();
+        try {
+            for (Map.Entry<String, String> text : texts.entrySet()) {
+                final Path temporary = directory.resolve(text.getKey() + ".tmp");
+                written.put(temporary, directory.resolve(text.getKey()));
+                Files.writeString(temporary, text.getValue());
+            }
+            for (int index = 0; index < images.size(); index++) {
+                replace(temporaryImages.get(index), images.get(index));
+            }
+            for (Map.Entry<Path, Path> text : written.entrySet()) {
+                replace(text.getKey(), text.getValue());
+            }
+            return List.copyOf(written.values());
+        } finally {
+            written.keySet().forEach(AtlasExporter::deleteQuietly);
+        }
+    }
+
+    private static void replace(final Path source, final Path destination) throws IOException {
         try {
             Files.move(
                     source,
@@ -457,7 +463,7 @@ public final class AtlasExporter {
         }
         this.finished = true;
         this.band = null;
-        EXPORTING.set(false);
+        release();
         if (error != null) {
             this.listener.onFailure(error);
         } else {
