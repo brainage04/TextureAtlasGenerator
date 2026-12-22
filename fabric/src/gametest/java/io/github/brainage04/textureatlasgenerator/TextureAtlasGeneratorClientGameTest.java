@@ -4,7 +4,6 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
-import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
 import io.github.brainage04.textureatlasgenerator.atlas.AtlasCatalog;
 import io.github.brainage04.textureatlasgenerator.atlas.AtlasExporter;
@@ -57,7 +56,8 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
     @Override
     public void runTest(final ClientGameTestContext context) {
         titleScreenAsksForAWorld(context);
-        final Properties serverProperties = ClientGameTestServers.flatServerProperties();
+        final Properties serverProperties =
+                TextureAtlasShowcase.serverProperties(ClientGameTestServers.flatServerProperties());
         ClientGameTestServers.withDedicatedServer(
                 context,
                 serverProperties,
@@ -65,6 +65,7 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
                 server -> {
                     try {
                         cleanupOutputs(context);
+                        TextureAtlasShowcase.film(context);
                         this.runConnectedTest(context);
                     } finally {
                         cleanupOutputs(context);
@@ -88,12 +89,6 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
         context.runOnClient(client -> client.gui.setScreen(null));
         context.waitTicks(20);
 
-        ClientGameTestRecorder.startRecording(context);
-        ClientGameTestRecorder.showStep(
-                context,
-                "texture_atlas.command_opens_screen",
-                "Texture Atlas Generator",
-                "/atlas typed into chat opens the generator screen");
         runChatCommand(context, "/atlas");
         context.waitForScreen(TextureAtlasScreen.class);
         context.waitTicks(50);
@@ -157,11 +152,6 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
             throw new AssertionError(
                     "Expected all 351 legacy Bazaar entries in the deterministic catalog");
         }
-        ClientGameTestRecorder.showStep(
-                context,
-                "texture_atlas.hypixel_skyblock_bazaar_items.catalog",
-                "Hypixel SkyBlock Bazaar catalog",
-                "The 351-item Bazaar catalog is available for preview; its remote player-head export is intentionally not recorded");
         openScreen(context, EnumAtlasKind.SKYBLOCK_BAZAAR);
         context.waitForScreen(TextureAtlasScreen.class);
         context.waitTicks(50);
@@ -342,11 +332,6 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
     private static JsonObject export(
             final ClientGameTestContext context, final EnumAtlasKind kind, final int timeoutTicks) {
         final String command = "/atlas " + kind.commandName() + " " + PIXEL_SIZE;
-        ClientGameTestRecorder.showStep(
-                context,
-                "texture_atlas." + kind.fileStem() + ".exporting",
-                kind.displayName() + " export",
-                command + " renders the atlas and shows its progress");
         final List<Path> outputs =
                 outputs(context, AtlasExporter.fileBase(kind, PIXEL_SIZE), EXTENSIONS);
         try {
@@ -367,11 +352,6 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
                                 && outputs.stream().allMatch(Files::isRegularFile),
                 timeoutTicks);
 
-        ClientGameTestRecorder.showStep(
-                context,
-                "texture_atlas." + kind.fileStem() + ".saved",
-                kind.displayName() + " atlas saved",
-                "The WebP and its JSON, text and CSS mappings have been written");
         context.waitTicks(20);
         context.takeScreenshot("texture-atlas-" + kind.fileStem() + "-saved");
         return validate(kind, outputs);
@@ -487,11 +467,6 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
 
     private static void exportGlint(final ClientGameTestContext context) {
         final String command = "/atlas glint " + PIXEL_SIZE;
-        ClientGameTestRecorder.showStep(
-                context,
-                "texture_atlas.glint.exporting",
-                "Enchantment glint loop",
-                command + " renders the glint loop as an animated WebP");
         final List<Path> outputs =
                 outputs(
                         context,

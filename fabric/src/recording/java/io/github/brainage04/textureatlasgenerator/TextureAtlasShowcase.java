@@ -1,0 +1,152 @@
+package io.github.brainage04.textureatlasgenerator;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestCommands;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestMouse;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
+import io.github.brainage04.textureatlasgenerator.atlas.AtlasExporter;
+import io.github.brainage04.textureatlasgenerator.atlas.EnumAtlasKind;
+import io.github.brainage04.textureatlasgenerator.screen.TextureAtlasScreen;
+import java.nio.file.Path;
+import java.util.Properties;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.events.GuiEventListener;
+import net.minecraft.world.phys.Vec2;
+
+/** The showcase film: from the key press to the exported picture. */
+@SuppressWarnings("UnstableApiUsage")
+public final class TextureAtlasShowcase {
+    private static final int PIXEL_SIZE = 64;
+    private static final int SIZE_CLICKS =
+            Integer.numberOfTrailingZeros(AtlasExporter.DEFAULT_PIXEL_SIZE / PIXEL_SIZE);
+    private static final int RENDER_DISTANCE = 12;
+    private static final int SCROLLS = 10;
+    private static final int SCROLL_TICKS = 3;
+    private static final int TYPE_TICKS = 2;
+    private static final int LOOK_TICKS = 25;
+    private static final int LOAD_TIMEOUT_TICKS = 1200;
+    private static final int EXPORT_TIMEOUT_TICKS = 2400;
+
+    /** The first item of the preview, below the controls at the screen's left edge. */
+    private static final Vec2 FIRST_ITEM = new Vec2(30.0F, 108.0F);
+
+    private TextureAtlasShowcase() {}
+
+    public static Properties serverProperties(final Properties properties) {
+        properties.setProperty("view-distance", Integer.toString(RENDER_DISTANCE));
+        return properties;
+    }
+
+    public static void film(final ClientGameTestContext context) {
+        ClientGameTestStages.allowSettingForTake(
+                context, "renderDistance", "the ground must reach the edge of the picture");
+        context.runOnClient(
+                client -> {
+                    client.options.renderDistance().set(RENDER_DISTANCE);
+                    // The server sends chunks only out to the distance the client last told it.
+                    client.options.broadcastOptions();
+                });
+        context.waitTicks(LOOK_TICKS);
+        ClientGameTestWaits.waitForWholeView(context, 5, LOAD_TIMEOUT_TICKS);
+        ClientGameTestCommands.clearChat(context);
+
+        startStage(
+                context,
+                "texture_atlas.open",
+                "Press G",
+                "Every item in the game, ready to export");
+        context.getInput().pressKey(InputConstants.KEY_G);
+        context.waitForScreen(TextureAtlasScreen.class);
+        ClientGameTestMouse.glideTo(context, FIRST_ITEM.add(new Vec2(180.0F, 40.0F)));
+        for (int scroll = 0; scroll < SCROLLS; scroll++) {
+            context.getInput().scroll(-1.0D);
+            context.waitTicks(SCROLL_TICKS);
+        }
+        ClientGameTestStages.endStage(context, "texture_atlas.open");
+
+        startStage(context, "texture_atlas.search", "Search", "Finds items by name");
+        ClientGameTestMouse.click(
+                context, centre(context, "Search atlas items"), InputConstants.MOUSE_BUTTON_LEFT);
+        for (char letter : "diamond".toCharArray()) {
+            context.getInput().typeChar(letter);
+            context.waitTicks(TYPE_TICKS);
+        }
+        ClientGameTestMouse.glideTo(context, FIRST_ITEM);
+        ClientGameTestStages.hold(context, LOOK_TICKS);
+        ClientGameTestStages.endStage(context, "texture_atlas.search");
+
+        startStage(
+                context,
+                "texture_atlas.export",
+                "Choose a size and export",
+                PIXEL_SIZE + " x " + PIXEL_SIZE + " pixels for each item");
+        for (int click = 0; click < SIZE_CLICKS; click++) {
+            ClientGameTestMouse.click(
+                    context, centre(context, "−"), InputConstants.MOUSE_BUTTON_LEFT);
+        }
+        ClientGameTestMouse.click(
+                context, centre(context, "Export atlas"), InputConstants.MOUSE_BUTTON_LEFT);
+        context.waitFor(client -> AtlasExporter.isExporting(), LOAD_TIMEOUT_TICKS);
+        ClientGameTestStages.hold(
+                () ->
+                        context.waitFor(
+                                client -> !AtlasExporter.isExporting(), EXPORT_TIMEOUT_TICKS));
+        ClientGameTestStages.hold(context, LOOK_TICKS);
+        ClientGameTestStages.endStage(context, "texture_atlas.export");
+
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        context.waitFor(client -> client.gui.screen() == null);
+        startStage(
+                context,
+                "texture_atlas.saved",
+                "Saved",
+                "The picture, and lists of where each item is in it");
+        ClientGameTestStages.hold(context, LOOK_TICKS);
+        ClientGameTestStages.endStage(context, "texture_atlas.saved");
+
+        final Path atlas =
+                context.computeOnClient(
+                        client ->
+                                client.gameDirectory
+                                        .toPath()
+                                        .resolve("texture-atlases")
+                                        .resolve(
+                                                AtlasExporter.fileBase(
+                                                                EnumAtlasKind.VANILLA, PIXEL_SIZE)
+                                                        + ".webp"));
+        context.setScreen(() -> new AtlasPictureScreen(atlas));
+        startStage(context, "texture_atlas.picture", "The exported picture", "A lossless WebP");
+        ClientGameTestStages.hold(
+                context,
+                AtlasPictureScreen.WHOLE_TICKS + AtlasPictureScreen.ZOOM_TICKS + LOOK_TICKS);
+        ClientGameTestStages.endStage(context, "texture_atlas.picture");
+        context.setScreen(() -> null);
+    }
+
+    private static Vec2 centre(final ClientGameTestContext context, final String label) {
+        return context.computeOnClient(
+                client -> {
+                    for (GuiEventListener child : client.gui.screen().children()) {
+                        if (child instanceof AbstractWidget widget
+                                && widget.getMessage().getString().equals(label)) {
+                            return new Vec2(
+                                    widget.getX() + widget.getWidth() / 2.0F,
+                                    widget.getY() + widget.getHeight() / 2.0F);
+                        }
+                    }
+                    throw new AssertionError("The screen has no " + label);
+                });
+    }
+
+    private static void startStage(
+            final ClientGameTestContext context,
+            final String id,
+            final String title,
+            final String subtitle) {
+        ClientGameTestStages.markStage(id);
+        ClientGameTestRecorder.showStep(context, id, title, subtitle);
+    }
+}
