@@ -19,7 +19,8 @@ import net.minecraft.world.phys.Vec2;
 /** The showcase film: from the key press to the exported picture. */
 @SuppressWarnings("UnstableApiUsage")
 public final class TextureAtlasShowcase {
-    private static final int PIXEL_SIZE = 64;
+    static final EnumAtlasKind KIND = EnumAtlasKind.VANILLA;
+    static final int PIXEL_SIZE = 64;
     private static final int SIZE_CLICKS =
             Integer.numberOfTrailingZeros(AtlasExporter.DEFAULT_PIXEL_SIZE / PIXEL_SIZE);
     private static final int RENDER_DISTANCE = 12;
@@ -31,7 +32,7 @@ public final class TextureAtlasShowcase {
     private static final int EXPORT_TIMEOUT_TICKS = 2400;
 
     /** The first item of the preview, below the controls at the screen's left edge. */
-    private static final Vec2 FIRST_ITEM = new Vec2(30.0F, 108.0F);
+    static final Vec2 FIRST_ITEM = new Vec2(30.0F, 108.0F);
 
     private TextureAtlasShowcase() {}
 
@@ -70,11 +71,14 @@ public final class TextureAtlasShowcase {
         startStage(context, "texture_atlas.search", "Search", "Finds items by name");
         ClientGameTestMouse.click(
                 context, centre(context, "Search atlas items"), InputConstants.MOUSE_BUTTON_LEFT);
-        for (char letter : "diamond".toCharArray()) {
-            context.getInput().typeChar(letter);
-            context.waitTicks(TYPE_TICKS);
-        }
-        ClientGameTestMouse.glideTo(context, FIRST_ITEM);
+        ClientGameTestStages.hold(
+                () -> {
+                    for (char letter : "diamond".toCharArray()) {
+                        context.getInput().typeChar(letter);
+                        context.waitTicks(TYPE_TICKS);
+                    }
+                    ClientGameTestMouse.glideTo(context, FIRST_ITEM);
+                });
         ClientGameTestStages.hold(context, LOOK_TICKS);
         ClientGameTestStages.endStage(context, "texture_atlas.search");
 
@@ -82,7 +86,7 @@ public final class TextureAtlasShowcase {
                 context,
                 "texture_atlas.export",
                 "Choose a size and export",
-                PIXEL_SIZE + " x " + PIXEL_SIZE + " pixels for each item");
+                "Every item, " + PIXEL_SIZE + " x " + PIXEL_SIZE + " pixels each");
         for (int click = 0; click < SIZE_CLICKS; click++) {
             ClientGameTestMouse.click(
                     context, centre(context, "−"), InputConstants.MOUSE_BUTTON_LEFT);
@@ -107,16 +111,7 @@ public final class TextureAtlasShowcase {
         ClientGameTestStages.hold(context, LOOK_TICKS);
         ClientGameTestStages.endStage(context, "texture_atlas.saved");
 
-        final Path atlas =
-                context.computeOnClient(
-                        client ->
-                                client.gameDirectory
-                                        .toPath()
-                                        .resolve("texture-atlases")
-                                        .resolve(
-                                                AtlasExporter.fileBase(
-                                                                EnumAtlasKind.VANILLA, PIXEL_SIZE)
-                                                        + ".webp"));
+        final Path atlas = exportedAtlas(context);
         context.setScreen(() -> new AtlasPictureScreen(atlas));
         startStage(context, "texture_atlas.picture", "The exported picture", "A lossless WebP");
         ClientGameTestStages.hold(
@@ -126,7 +121,16 @@ public final class TextureAtlasShowcase {
         context.setScreen(() -> null);
     }
 
-    private static Vec2 centre(final ClientGameTestContext context, final String label) {
+    static Path exportedAtlas(final ClientGameTestContext context) {
+        return context.computeOnClient(
+                client ->
+                        client.gameDirectory
+                                .toPath()
+                                .resolve("texture-atlases")
+                                .resolve(AtlasExporter.fileBase(KIND, PIXEL_SIZE) + ".webp"));
+    }
+
+    static Vec2 centre(final ClientGameTestContext context, final String label) {
         return context.computeOnClient(
                 client -> {
                     for (GuiEventListener child : client.gui.screen().children()) {
