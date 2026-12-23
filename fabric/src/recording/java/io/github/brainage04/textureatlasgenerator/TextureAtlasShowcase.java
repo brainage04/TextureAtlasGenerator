@@ -70,11 +70,14 @@ public final class TextureAtlasShowcase {
         startStage(context, "texture_atlas.search", "Search", "Finds items by name");
         ClientGameTestMouse.click(
                 context, centre(context, "Search atlas items"), InputConstants.MOUSE_BUTTON_LEFT);
-        for (char letter : "diamond".toCharArray()) {
-            context.getInput().typeChar(letter);
-            context.waitTicks(TYPE_TICKS);
-        }
-        ClientGameTestMouse.glideTo(context, FIRST_ITEM);
+        ClientGameTestStages.hold(
+                () -> {
+                    for (char letter : "diamond".toCharArray()) {
+                        context.getInput().typeChar(letter);
+                        context.waitTicks(TYPE_TICKS);
+                    }
+                    ClientGameTestMouse.glideTo(context, FIRST_ITEM);
+                });
         ClientGameTestStages.hold(context, LOOK_TICKS);
         ClientGameTestStages.endStage(context, "texture_atlas.search");
 
@@ -82,7 +85,7 @@ public final class TextureAtlasShowcase {
                 context,
                 "texture_atlas.export",
                 "Choose a size and export",
-                PIXEL_SIZE + " x " + PIXEL_SIZE + " pixels for each item");
+                "Every item, " + PIXEL_SIZE + " x " + PIXEL_SIZE + " pixels each");
         for (int click = 0; click < SIZE_CLICKS; click++) {
             ClientGameTestMouse.click(
                     context, centre(context, "−"), InputConstants.MOUSE_BUTTON_LEFT);
