@@ -58,6 +58,7 @@ public final class TextureAtlasShowcase {
                 "texture_atlas.open",
                 "Press G",
                 "Every item in the game, ready to export");
+        ClientGameTestStages.hold(context, LOOK_TICKS);
         context.getInput().pressKey(InputConstants.KEY_G);
         context.waitForScreen(TextureAtlasScreen.class);
         ClientGameTestMouse.glideTo(context, FIRST_ITEM.add(new Vec2(180.0F, 40.0F)));

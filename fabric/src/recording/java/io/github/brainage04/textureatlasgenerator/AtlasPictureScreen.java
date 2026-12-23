@@ -21,6 +21,10 @@ final class AtlasPictureScreen extends Screen {
     private static final Identifier TEXTURE =
             Identifier.fromNamespaceAndPath(TextureAtlasGenerator.MOD_ID, "film_exported_atlas");
     private static final int BACKGROUND = 0xFF202428;
+    private static final int WHITE = 0xFFFFFFFF;
+    private static final int TITLE_LEFT = 12;
+    private static final int TITLE_TOP = 40;
+    private static final int TITLE_PADDING = 4;
     private static final float WHOLE = 0.94F;
     private static final float ZOOM = 4.0F;
 
@@ -28,7 +32,7 @@ final class AtlasPictureScreen extends Screen {
     private int ticks;
 
     AtlasPictureScreen(final Path atlas) {
-        super(Component.literal("Exported atlas"));
+        super(Component.literal(atlas.getFileName().toString()));
         this.image = decode(atlas);
     }
 
@@ -99,6 +103,14 @@ final class AtlasPictureScreen extends Screen {
         graphics.pose().scale(size / side, size / side);
         graphics.blit(TEXTURE, 0, 0, side, side, 0.0F, 1.0F, 0.0F, 1.0F);
         graphics.pose().popMatrix();
+        final int right = TITLE_LEFT + this.font.width(this.title) + TITLE_PADDING;
+        graphics.fill(
+                TITLE_LEFT - TITLE_PADDING,
+                TITLE_TOP - TITLE_PADDING,
+                right,
+                TITLE_TOP + this.font.lineHeight + TITLE_PADDING,
+                BACKGROUND);
+        graphics.text(this.font, this.title, TITLE_LEFT, TITLE_TOP, WHITE);
     }
 
     private static final class SmoothTexture extends DynamicTexture {
