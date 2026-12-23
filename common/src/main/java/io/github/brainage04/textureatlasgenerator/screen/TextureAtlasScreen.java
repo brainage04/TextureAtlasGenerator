@@ -22,6 +22,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
@@ -45,7 +46,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
     private static final int SIZE_UNIT_TOP_INSET = 6;
     private static final int PREVIEW_COUNT_TOP_OFFSET = 6;
     private static final int PREVIEW_BOTTOM_INSET = 54;
-    private static final int PREVIEW_BACKGROUND_PADDING = 2;
+    private static final int PREVIEW_VERTICAL_PADDING = 2;
     private static final int PROGRESS_MAX_WIDTH = 240;
     private static final int PROGRESS_WIDTH_DIVISOR = 3;
     private static final int PROGRESS_HALF_HEIGHT = 3;
@@ -73,7 +74,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
     private AtlasPreview preview;
     private int scrollRow;
     private AtlasExporter.Progress progress;
-    private Component status = Component.literal("Choose an atlas and export size.");
+    private Component status = CommonComponents.EMPTY;
     private boolean statusIsError;
     private boolean exportOnOpen;
     private int glintExportOnOpen;
@@ -248,12 +249,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
             this.catalog = AtlasCatalog.create(this.selectedKind);
             this.catalogKind = this.selectedKind;
             this.applySearch();
-            this.status =
-                    Component.literal(
-                            this.selectedKind.displayName()
-                                    + ": "
-                                    + this.catalog.size()
-                                    + " items. The preview shows them as the export will draw them.");
+            this.status = CommonComponents.EMPTY;
             this.statusIsError = false;
             this.configurePreview();
         } catch (Throwable error) {
@@ -382,13 +378,15 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
         graphics.centeredText(this.font, this.title, this.width / 2, TITLE_TOP, TITLE_COLOR);
 
         this.renderPreview(graphics, mouseX, mouseY);
-        this.renderStatus(graphics);
+        if (this.progress != null || this.status != CommonComponents.EMPTY) {
+            this.renderStatus(graphics);
+        }
     }
 
     private void renderPreview(
             final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY) {
-        final int left = SIDE_MARGIN;
-        final int right = this.width - SIDE_MARGIN;
+        final int left = this.searchBox.getX();
+        final int right = this.glintButton.getRight();
         final int top = PREVIEW_TOP;
         final int bottom = Math.max(top, this.height - PREVIEW_BOTTOM_INSET);
         final int previewWidth = right - left;
@@ -398,10 +396,10 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
         this.scrollRow = Math.clamp(this.scrollRow, 0, Math.max(0, totalRows - visibleRows));
 
         graphics.fill(
-                left - PREVIEW_BACKGROUND_PADDING,
-                top - PREVIEW_BACKGROUND_PADDING,
-                right + PREVIEW_BACKGROUND_PADDING,
-                bottom + PREVIEW_BACKGROUND_PADDING,
+                left,
+                top - PREVIEW_VERTICAL_PADDING,
+                right,
+                bottom + PREVIEW_VERTICAL_PADDING,
                 PREVIEW_BACKGROUND_COLOR);
         graphics.enableScissor(left, top, right, bottom);
         final int firstIndex = this.scrollRow * columns;
@@ -436,7 +434,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
         graphics.disableScissor();
 
         final String count =
-                this.filtered.length == this.catalog.size()
+                this.searchBox.getValue().isBlank()
                         ? this.catalog.size() + " items"
                         : this.filtered.length + " of " + this.catalog.size() + " items";
         final String previewStatus = this.preview.status();
