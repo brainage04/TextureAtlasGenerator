@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
+import io.github.brainage04.minecraftmodconventions.UiChecks;
 import io.github.brainage04.textureatlasgenerator.atlas.AtlasCatalog;
 import io.github.brainage04.textureatlasgenerator.atlas.AtlasExporter;
 import io.github.brainage04.textureatlasgenerator.atlas.AtlasLayout;
@@ -73,6 +74,10 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
     }
 
     private void runConnectedTest(final ClientGameTestContext context) {
+        UiChecks.forMod(TextureAtlasGenerator.MOD_ID)
+                .screen("Texture Atlas Generator", () -> new TextureAtlasScreen(null))
+                .failOnFindings()
+                .run(context);
         context.runOnClient(
                 client -> {
                     if (!TextureAtlasGenerator.isInitialized()) {
