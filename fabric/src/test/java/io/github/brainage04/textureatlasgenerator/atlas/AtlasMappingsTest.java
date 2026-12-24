@@ -78,5 +78,7 @@ class AtlasMappingsTest {
                         List.of("item.webp"),
                         new JsonObject());
         assertTrue(named.css().contains("/* Unsafe * / name */"));
+        // An atlas of one item once said "1 items".
+        assertTrue(named.css().contains("/* item.webp: 1 item, 16x16 px cells. "), named.css());
     }
 }

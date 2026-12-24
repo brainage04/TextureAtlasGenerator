@@ -433,10 +433,9 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
         }
         graphics.disableScissor();
 
+        final String total = TextureAtlasGenerator.count(this.catalog.size(), "item");
         final String count =
-                this.searchBox.getValue().isBlank()
-                        ? this.catalog.size() + " items"
-                        : this.filtered.length + " of " + this.catalog.size() + " items";
+                this.searchBox.getValue().isBlank() ? total : this.filtered.length + " of " + total;
         final String previewStatus = this.preview.status();
         graphics.text(
                 this.font,
@@ -520,18 +519,21 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
     @Override
     public void onSuccess(final AtlasExporter.Result result) {
         this.progress = null;
-        this.status =
-                Component.literal(
-                        "Saved "
-                                + result.summary()
-                                + " to "
-                                + result.images().getFirst().getFileName()
-                                + (result.images().size() > 1
-                                        ? " and " + (result.images().size() - 1) + " more pages."
-                                        : "."));
+        this.status = Component.literal(savedStatus(result));
         this.statusIsError = false;
         this.updateControls();
         announceSuccess(result);
+    }
+
+    static String savedStatus(final AtlasExporter.Result result) {
+        final int more = result.images().size() - 1;
+        return "Saved "
+                + result.summary()
+                + " to "
+                + result.images().getFirst().getFileName()
+                + (more == 0
+                        ? "."
+                        : " and " + TextureAtlasGenerator.count(more, "more page") + ".");
     }
 
     @Override
@@ -554,13 +556,20 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
     }
 
     public static void announceSuccess(final AtlasExporter.Result result) {
+        Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(savedMessage(result));
+    }
+
+    static Component savedMessage(final AtlasExporter.Result result) {
         final List<Component> links = new ArrayList<>();
         links.add(openFileLink(result.images().getFirst()));
         if (result.images().size() > 1) {
             links.add(
                     openLink(
                             result.directory(),
-                            "the other " + (result.images().size() - 1) + " pages"));
+                            "the other "
+                                    + (result.images().size() == 2
+                                            ? "page"
+                                            : (result.images().size() - 1) + " pages")));
         }
         result.mappings().forEach(path -> links.add(openFileLink(path)));
         final MutableComponent message =
@@ -571,7 +580,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
             }
             message.append(links.get(index));
         }
-        Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(message);
+        return message;
     }
 
     public static void announceFailure(final Throwable error) {
