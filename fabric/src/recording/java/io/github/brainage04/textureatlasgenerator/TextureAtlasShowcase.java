@@ -6,6 +6,7 @@ import io.github.brainage04.minecraftmodconventions.ClientGameTestMouse;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
+import io.github.brainage04.minecraftmodconventions.FilmMeasurements;
 import io.github.brainage04.textureatlasgenerator.atlas.AtlasExporter;
 import io.github.brainage04.textureatlasgenerator.atlas.EnumAtlasKind;
 import io.github.brainage04.textureatlasgenerator.screen.TextureAtlasScreen;
@@ -30,8 +31,16 @@ public final class TextureAtlasShowcase {
     private static final int LOAD_TIMEOUT_TICKS = 1200;
     private static final int EXPORT_TIMEOUT_TICKS = 2400;
 
-    /** The first item of the preview, below the controls at the screen's left edge. */
-    private static final Vec2 FIRST_ITEM = new Vec2(30.0F, 108.0F);
+    private static final float FIRST_ITEM_INSET = 18.0F;
+    private static final float FIRST_ITEM_Y = 108.0F;
+
+    /** The first item of the preview, which starts at the left edge of the controls. */
+    private static Vec2 firstItem(final ClientGameTestContext context) {
+        return context.computeOnClient(client -> client.gui.screen().children().stream()
+                .filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
+                .filter(widget -> widget.getMessage().getString().equals("Search atlas items"))
+                .map(widget -> new Vec2(widget.getX() + FIRST_ITEM_INSET, FIRST_ITEM_Y)).findFirst().orElseThrow());
+    }
 
     private TextureAtlasShowcase() {}
 
@@ -61,7 +70,7 @@ public final class TextureAtlasShowcase {
         ClientGameTestStages.hold(context, LOOK_TICKS);
         context.getInput().pressKey(InputConstants.KEY_G);
         context.waitForScreen(TextureAtlasScreen.class);
-        ClientGameTestMouse.glideTo(context, FIRST_ITEM.add(new Vec2(180.0F, 40.0F)));
+        ClientGameTestMouse.glideTo(context, firstItem(context).add(new Vec2(180.0F, 40.0F)));
         for (int scroll = 0; scroll < SCROLLS; scroll++) {
             context.getInput().scroll(-1.0D);
             context.waitTicks(SCROLL_TICKS);
@@ -77,16 +86,21 @@ public final class TextureAtlasShowcase {
                         context.getInput().typeChar(letter);
                         context.waitTicks(TYPE_TICKS);
                     }
-                    ClientGameTestMouse.glideTo(context, FIRST_ITEM);
+                    ClientGameTestMouse.glideTo(context, firstItem(context));
                 });
         ClientGameTestStages.hold(context, LOOK_TICKS);
         ClientGameTestStages.endStage(context, "texture_atlas.search");
 
-        startStage(
+        final String size = PIXEL_SIZE + " x " + PIXEL_SIZE;
+        ClientGameTestStages.markStage("texture_atlas.export");
+        FilmMeasurements.showNamedStep(
                 context,
                 "texture_atlas.export",
                 "Choose a size and export",
-                "Every item, " + PIXEL_SIZE + " x " + PIXEL_SIZE + " pixels each");
+                "Every item, " + size + " pixels each",
+                "",
+                size,
+                "The size that the scene picks");
         for (int click = 0; click < SIZE_CLICKS; click++) {
             ClientGameTestMouse.click(
                     context, centre(context, "−"), InputConstants.MOUSE_BUTTON_LEFT);
