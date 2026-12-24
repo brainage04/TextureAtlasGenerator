@@ -30,6 +30,7 @@ public final class TextureAtlasShowcase {
     private static final int SCROLLS = 10;
     private static final int SCROLL_TICKS = 3;
     private static final int TYPE_TICKS = 2;
+    private static final int MENU_OPEN_TICKS = 3;
     private static final int LOOK_TICKS = 25;
     private static final int LOAD_TIMEOUT_TICKS = 1200;
     private static final int EXPORT_TIMEOUT_TICKS = 2400;
@@ -83,14 +84,16 @@ public final class TextureAtlasShowcase {
                 "texture_atlas.open",
                 "Press G",
                 "Every item in the game, ready to export");
-        ClientGameTestStages.hold(context, LOOK_TICKS);
         context.getInput().pressKey(InputConstants.KEY_G);
         context.waitForScreen(TextureAtlasScreen.class);
+        // Or the hand's first movement would fall before the menu's first picture.
+        ClientGameTestStages.hold(context, MENU_OPEN_TICKS);
         ClientGameTestMouse.glideTo(context, firstItem(context).add(new Vec2(180.0F, 40.0F)));
         for (int scroll = 0; scroll < SCROLLS; scroll++) {
             context.getInput().scroll(-1.0D);
             context.waitTicks(SCROLL_TICKS);
         }
+        ClientGameTestMouse.glideTo(context, firstItem(context).add(new Vec2(60.0F, 40.0F)));
         ClientGameTestStages.endStage(context, "texture_atlas.open");
 
         startStage(context, "texture_atlas.search", "Search", "Finds items by name");
@@ -104,7 +107,6 @@ public final class TextureAtlasShowcase {
                     }
                     ClientGameTestMouse.glideTo(context, firstItem(context));
                 });
-        ClientGameTestStages.hold(context, LOOK_TICKS);
         ClientGameTestStages.endStage(context, "texture_atlas.search");
 
         final String size = PIXEL_SIZE + " x " + PIXEL_SIZE;
@@ -128,17 +130,16 @@ public final class TextureAtlasShowcase {
                 () ->
                         context.waitFor(
                                 client -> !AtlasExporter.isExporting(), EXPORT_TIMEOUT_TICKS));
-        ClientGameTestStages.hold(context, LOOK_TICKS);
+        ClientGameTestMouse.glideTo(context, firstItem(context));
         ClientGameTestStages.endStage(context, "texture_atlas.export");
 
-        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
-        context.waitFor(client -> client.gui.screen() == null);
         startStage(
                 context,
                 "texture_atlas.saved",
                 "Saved",
                 "The picture, and lists of where each item is in it");
-        ClientGameTestStages.hold(context, LOOK_TICKS);
+        context.getInput().pressKey(InputConstants.KEY_ESCAPE);
+        context.waitFor(client -> client.gui.screen() == null);
         ClientGameTestStages.endStage(context, "texture_atlas.saved");
 
         final Path atlas =
@@ -153,9 +154,16 @@ public final class TextureAtlasShowcase {
                                                         + ".webp"));
         context.setScreen(() -> new AtlasPictureScreen(atlas));
         startStage(context, "texture_atlas.picture", "The exported picture", "A lossless WebP");
+        final Vec2 middle =
+                context.computeOnClient(
+                        client ->
+                                new Vec2(
+                                        client.getWindow().getGuiScaledWidth() / 2.0F,
+                                        client.getWindow().getGuiScaledHeight() / 2.0F));
+        ClientGameTestMouse.glideTo(context, middle.add(new Vec2(-80.0F, 40.0F)));
         ClientGameTestStages.hold(
-                context,
-                AtlasPictureScreen.WHOLE_TICKS + AtlasPictureScreen.ZOOM_TICKS + LOOK_TICKS);
+                context, AtlasPictureScreen.WHOLE_TICKS + AtlasPictureScreen.ZOOM_TICKS);
+        ClientGameTestMouse.glideTo(context, middle);
         ClientGameTestStages.endStage(context, "texture_atlas.picture");
         context.setScreen(() -> null);
     }
