@@ -1,22 +1,24 @@
 package io.github.brainage04.textureatlasgenerator;
 
 import com.mojang.blaze3d.platform.InputConstants;
+
 import io.github.brainage04.minecraftmodconventions.ClientGameTestMouse;
 import io.github.brainage04.minecraftmodconventions.GalleryView;
 import io.github.brainage04.minecraftmodconventions.NaturalGallery;
 import io.github.brainage04.textureatlasgenerator.atlas.AtlasExporter;
 import io.github.brainage04.textureatlasgenerator.screen.TextureAtlasScreen;
-import java.nio.file.Path;
+
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.world.Difficulty;
 
+import java.nio.file.Path;
+
 /** Takes the three store pictures of TextureAtlasGenerator. */
 @SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
 public final class TextureAtlasGallery implements FabricClientGameTest {
-    private static final GalleryView VALLEY =
-            new GalleryView(116.5D, 104.0D, -60.5D, 90.0F, 5.0F);
+    private static final GalleryView VALLEY = new GalleryView(116.5D, 104.0D, -60.5D, 90.0F, 5.0F);
     private static final int PREVIEW_TICKS = 60;
     private static final int EXPORT_TIMEOUT_TICKS = 2400;
 
