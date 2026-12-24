@@ -22,6 +22,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.FormattedCharSequence;
@@ -34,25 +35,18 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
     private static final int PREVIEW_TOP = 90;
     private static final int SIDE_MARGIN = 12;
     private static final int CONTROLS_MAX_WIDTH = 520;
-    private static final int ATLAS_MIN_WIDTH = 96;
-    private static final int SIZE_CONTROLS_WIDTH = 215;
     private static final int CONTROLS_TOP = 34;
     private static final int CONTROL_GAP = 6;
     private static final int SIZE_BUTTON_WIDTH = 20;
-    private static final int SIZE_INPUT_OFFSET = 22;
     private static final int SIZE_INPUT_WIDTH = 50;
     private static final int SIZE_MAX_DIGITS = 4;
-    private static final int INCREASE_BUTTON_OFFSET = 74;
-    private static final int EXPORT_BUTTON_OFFSET = 98;
     private static final int EXPORT_BUTTON_WIDTH = 111;
-    private static final int CONTROL_ROW_SPACING = 26;
-    private static final int GLINT_BUTTON_WIDTH = 100;
     private static final int TITLE_TOP = 14;
     private static final int SIZE_UNIT_RIGHT_INSET = 14;
     private static final int SIZE_UNIT_TOP_INSET = 6;
     private static final int PREVIEW_COUNT_TOP_OFFSET = 6;
     private static final int PREVIEW_BOTTOM_INSET = 54;
-    private static final int PREVIEW_BACKGROUND_PADDING = 2;
+    private static final int PREVIEW_VERTICAL_PADDING = 2;
     private static final int PROGRESS_MAX_WIDTH = 240;
     private static final int PROGRESS_WIDTH_DIVISOR = 3;
     private static final int PROGRESS_HALF_HEIGHT = 3;
@@ -80,7 +74,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
     private AtlasPreview preview;
     private int scrollRow;
     private AtlasExporter.Progress progress;
-    private Component status = Component.literal("Choose an atlas and export size.");
+    private Component status = CommonComponents.EMPTY;
     private boolean statusIsError;
     private boolean exportOnOpen;
     private int glintExportOnOpen;
@@ -127,7 +121,10 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
         }
         final int left = Math.max(SIDE_MARGIN, this.width / 2 - CONTROLS_MAX_WIDTH / 2);
         final int controlsWidth = Math.min(CONTROLS_MAX_WIDTH, this.width - SIDE_MARGIN * 2);
-        final int typeWidth = Math.max(ATLAS_MIN_WIDTH, controlsWidth - SIZE_CONTROLS_WIDTH);
+        final int exportX = left + controlsWidth - EXPORT_BUTTON_WIDTH;
+        final int increaseX = exportX - CONTROL_GAP - SIZE_BUTTON_WIDTH;
+        final int inputX = increaseX - CONTROL_GAP - SIZE_INPUT_WIDTH;
+        final int decreaseX = inputX - CONTROL_GAP - SIZE_BUTTON_WIDTH;
         final int controlsY = CONTROLS_TOP;
 
         this.atlasButton =
@@ -139,7 +136,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
                                 .create(
                                         left,
                                         controlsY,
-                                        typeWidth,
+                                        decreaseX - CONTROL_GAP - left,
                                         CONTROL_HEIGHT,
                                         Component.literal("Atlas"),
                                         (button, kind) -> {
@@ -148,24 +145,38 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
                                             this.updateControls();
                                         }));
 
-        final int sizeX = left + typeWidth + CONTROL_GAP;
         this.decreaseSizeButton =
                 this.addRenderableWidget(
                         Button.builder(
                                         Component.literal("−"),
                                         button ->
                                                 this.setPixelSize(Math.max(1, this.pixelSize / 2)))
-                                .bounds(sizeX, controlsY, SIZE_BUTTON_WIDTH, CONTROL_HEIGHT)
+                                .bounds(decreaseX, controlsY, SIZE_BUTTON_WIDTH, CONTROL_HEIGHT)
                                 .build());
         this.sizeBox =
                 this.addRenderableWidget(
                         new EditBox(
                                 this.font,
-                                sizeX + SIZE_INPUT_OFFSET,
+                                inputX,
                                 controlsY,
                                 SIZE_INPUT_WIDTH,
                                 CONTROL_HEIGHT,
-                                Component.literal("Pixel size")));
+                                Component.literal("Pixel size")) {
+                            @Override
+                            public void extractWidgetRenderState(
+                                    final GuiGraphicsExtractor graphics,
+                                    final int mouseX,
+                                    final int mouseY,
+                                    final float delta) {
+                                super.extractWidgetRenderState(graphics, mouseX, mouseY, delta);
+                                graphics.text(
+                                        TextureAtlasScreen.this.font,
+                                        "px",
+                                        this.getX() + this.getWidth() - SIZE_UNIT_RIGHT_INSET,
+                                        this.getY() + SIZE_UNIT_TOP_INSET,
+                                        MUTED_TEXT_COLOR);
+                            }
+                        });
         this.sizeBox.setMaxLength(SIZE_MAX_DIGITS);
         this.sizeBox.setValue(Integer.toString(this.pixelSize));
         this.sizeBox.setResponder(this::onSizeTyped);
@@ -174,31 +185,22 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
                         Button.builder(
                                         Component.literal("+"),
                                         button -> this.setPixelSize(this.pixelSize * 2))
-                                .bounds(
-                                        sizeX + INCREASE_BUTTON_OFFSET,
-                                        controlsY,
-                                        SIZE_BUTTON_WIDTH,
-                                        CONTROL_HEIGHT)
+                                .bounds(increaseX, controlsY, SIZE_BUTTON_WIDTH, CONTROL_HEIGHT)
                                 .build());
         this.exportButton =
                 this.addRenderableWidget(
                         Button.builder(Component.literal("Export atlas"), button -> this.export())
-                                .bounds(
-                                        sizeX + EXPORT_BUTTON_OFFSET,
-                                        controlsY,
-                                        EXPORT_BUTTON_WIDTH,
-                                        CONTROL_HEIGHT)
+                                .bounds(exportX, controlsY, EXPORT_BUTTON_WIDTH, CONTROL_HEIGHT)
                                 .build());
 
-        final int secondRowY = controlsY + CONTROL_ROW_SPACING;
-        final int glintWidth = GLINT_BUTTON_WIDTH;
+        final int secondRowY = controlsY + CONTROL_HEIGHT + CONTROL_GAP;
         this.searchBox =
                 this.addRenderableWidget(
                         new EditBox(
                                 this.font,
                                 left,
                                 secondRowY,
-                                controlsWidth - glintWidth - CONTROL_GAP,
+                                exportX - CONTROL_GAP - left,
                                 CONTROL_HEIGHT,
                                 Component.literal("Search atlas items")));
         this.searchBox.setHint(Component.literal("Search by item name or identifier"));
@@ -209,11 +211,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
                         Button.builder(
                                         Component.literal("Export glint"),
                                         button -> this.exportGlint())
-                                .bounds(
-                                        left + controlsWidth - glintWidth,
-                                        secondRowY,
-                                        glintWidth,
-                                        CONTROL_HEIGHT)
+                                .bounds(exportX, secondRowY, EXPORT_BUTTON_WIDTH, CONTROL_HEIGHT)
                                 .tooltip(
                                         Tooltip.create(
                                                 Component.literal(
@@ -251,12 +249,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
             this.catalog = AtlasCatalog.create(this.selectedKind);
             this.catalogKind = this.selectedKind;
             this.applySearch();
-            this.status =
-                    Component.literal(
-                            this.selectedKind.displayName()
-                                    + ": "
-                                    + this.catalog.size()
-                                    + " items. The preview shows them as the export will draw them.");
+            this.status = CommonComponents.EMPTY;
             this.statusIsError = false;
             this.configurePreview();
         } catch (Throwable error) {
@@ -383,21 +376,17 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
         super.extractRenderState(graphics, mouseX, mouseY, delta);
 
         graphics.centeredText(this.font, this.title, this.width / 2, TITLE_TOP, TITLE_COLOR);
-        graphics.text(
-                this.font,
-                "px",
-                this.sizeBox.getX() + this.sizeBox.getWidth() - SIZE_UNIT_RIGHT_INSET,
-                this.sizeBox.getY() + SIZE_UNIT_TOP_INSET,
-                MUTED_TEXT_COLOR);
 
         this.renderPreview(graphics, mouseX, mouseY);
-        this.renderStatus(graphics);
+        if (this.progress != null || this.status != CommonComponents.EMPTY) {
+            this.renderStatus(graphics);
+        }
     }
 
     private void renderPreview(
             final GuiGraphicsExtractor graphics, final int mouseX, final int mouseY) {
-        final int left = SIDE_MARGIN;
-        final int right = this.width - SIDE_MARGIN;
+        final int left = this.searchBox.getX();
+        final int right = this.glintButton.getRight();
         final int top = PREVIEW_TOP;
         final int bottom = Math.max(top, this.height - PREVIEW_BOTTOM_INSET);
         final int previewWidth = right - left;
@@ -407,10 +396,10 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
         this.scrollRow = Math.clamp(this.scrollRow, 0, Math.max(0, totalRows - visibleRows));
 
         graphics.fill(
-                left - PREVIEW_BACKGROUND_PADDING,
-                top - PREVIEW_BACKGROUND_PADDING,
-                right + PREVIEW_BACKGROUND_PADDING,
-                bottom + PREVIEW_BACKGROUND_PADDING,
+                left,
+                top - PREVIEW_VERTICAL_PADDING,
+                right,
+                bottom + PREVIEW_VERTICAL_PADDING,
                 PREVIEW_BACKGROUND_COLOR);
         graphics.enableScissor(left, top, right, bottom);
         final int firstIndex = this.scrollRow * columns;
@@ -445,7 +434,7 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
         graphics.disableScissor();
 
         final String count =
-                this.filtered.length == this.catalog.size()
+                this.searchBox.getValue().isBlank()
                         ? this.catalog.size() + " items"
                         : this.filtered.length + " of " + this.catalog.size() + " items";
         final String previewStatus = this.preview.status();

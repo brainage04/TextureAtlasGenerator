@@ -46,7 +46,7 @@ public final class TextureAtlasGallery implements FabricClientGameTest {
                     TextureAtlasShowcase.centre(context, "Search atlas items"),
                     InputConstants.MOUSE_BUTTON_LEFT);
             context.getInput().typeChars("diamond");
-            ClientGameTestMouse.glideTo(context, TextureAtlasShowcase.FIRST_ITEM);
+            ClientGameTestMouse.glideTo(context, TextureAtlasShowcase.firstItem(context));
             context.waitTicks(PREVIEW_TICKS);
             gallery.capture("02-search");
         }
