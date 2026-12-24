@@ -1,7 +1,6 @@
 package io.github.brainage04.textureatlasgenerator;
 
 import com.mojang.blaze3d.platform.InputConstants;
-
 import io.github.brainage04.minecraftmodconventions.ClientGameTestCommands;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestMouse;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
@@ -11,14 +10,12 @@ import io.github.brainage04.minecraftmodconventions.FilmMeasurements;
 import io.github.brainage04.textureatlasgenerator.atlas.AtlasExporter;
 import io.github.brainage04.textureatlasgenerator.atlas.EnumAtlasKind;
 import io.github.brainage04.textureatlasgenerator.screen.TextureAtlasScreen;
-
+import java.nio.file.Path;
+import java.util.Properties;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.world.phys.Vec2;
-
-import java.nio.file.Path;
-import java.util.Properties;
 
 /** The showcase film: from the key press to the exported picture. */
 @SuppressWarnings("UnstableApiUsage")
@@ -30,6 +27,7 @@ public final class TextureAtlasShowcase {
     private static final int SCROLLS = 10;
     private static final int SCROLL_TICKS = 3;
     private static final int TYPE_TICKS = 2;
+    private static final int SETTLED_TICKS = 40;
     private static final int MENU_OPEN_TICKS = 3;
     private static final int LOOK_TICKS = 25;
     private static final int LOAD_TIMEOUT_TICKS = 1200;
@@ -76,7 +74,7 @@ public final class TextureAtlasShowcase {
                     client.options.broadcastOptions();
                 });
         context.waitTicks(LOOK_TICKS);
-        ClientGameTestWaits.waitForWholeView(context, 5, LOAD_TIMEOUT_TICKS);
+        ClientGameTestWaits.waitForWholeView(context, SETTLED_TICKS, LOAD_TIMEOUT_TICKS);
         ClientGameTestCommands.clearChat(context);
 
         startStage(
