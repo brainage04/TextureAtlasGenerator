@@ -365,8 +365,8 @@ public final class AtlasExporter {
                                 final int pageSide =
                                         this.layout.pages().getFirst().side(this.pixelSize);
                                 final String summary =
-                                        this.entries.size()
-                                                + " items ("
+                                        TextureAtlasGenerator.count(this.entries.size(), "item")
+                                                + " ("
                                                 + (images.size() == 1
                                                         ? pageSide + "x" + pageSide + " px"
                                                         : images.size()

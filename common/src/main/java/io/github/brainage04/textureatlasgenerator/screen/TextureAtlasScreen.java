@@ -433,10 +433,9 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
         }
         graphics.disableScissor();
 
+        final String total = TextureAtlasGenerator.count(this.catalog.size(), "item");
         final String count =
-                this.searchBox.getValue().isBlank()
-                        ? this.catalog.size() + " items"
-                        : this.filtered.length + " of " + this.catalog.size() + " items";
+                this.searchBox.getValue().isBlank() ? total : this.filtered.length + " of " + total;
         final String previewStatus = this.preview.status();
         graphics.text(
                 this.font,
@@ -560,7 +559,10 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
             links.add(
                     openLink(
                             result.directory(),
-                            "the other " + (result.images().size() - 1) + " pages"));
+                            "the other "
+                                    + (result.images().size() == 2
+                                            ? "page"
+                                            : (result.images().size() - 1) + " pages")));
         }
         result.mappings().forEach(path -> links.add(openFileLink(path)));
         final MutableComponent message =

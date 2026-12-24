@@ -17,6 +17,11 @@ public final class TextureAtlasGenerator {
         LOGGER.info("{} client initialised.", MOD_NAME);
     }
 
+    /** {@code 1 item}, {@code 2 items}. */
+    public static String count(final int number, final String noun) {
+        return number + " " + noun + (number == 1 ? "" : "s");
+    }
+
     public static boolean isInitialized() {
         return initialized;
     }

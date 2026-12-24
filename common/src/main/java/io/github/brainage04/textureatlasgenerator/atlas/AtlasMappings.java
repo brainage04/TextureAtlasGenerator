@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import io.github.brainage04.textureatlasgenerator.TextureAtlasGenerator;
 import java.util.List;
 
 final class AtlasMappings {
@@ -107,8 +108,8 @@ final class AtlasMappings {
         css.append("/* ")
                 .append(String.join(", ", this.imageFileNames))
                 .append(": ")
-                .append(this.entries.size())
-                .append(" items, ")
+                .append(TextureAtlasGenerator.count(this.entries.size(), "item"))
+                .append(", ")
                 .append(pixelSize)
                 .append('x')
                 .append(pixelSize)
