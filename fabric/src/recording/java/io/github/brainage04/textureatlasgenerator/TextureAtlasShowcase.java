@@ -1,7 +1,6 @@
 package io.github.brainage04.textureatlasgenerator;
 
 import com.mojang.blaze3d.platform.InputConstants;
-
 import io.github.brainage04.minecraftmodconventions.ClientGameTestCommands;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestMouse;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
@@ -10,14 +9,12 @@ import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
 import io.github.brainage04.textureatlasgenerator.atlas.AtlasExporter;
 import io.github.brainage04.textureatlasgenerator.atlas.EnumAtlasKind;
 import io.github.brainage04.textureatlasgenerator.screen.TextureAtlasScreen;
-
+import java.nio.file.Path;
+import java.util.Properties;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.world.phys.Vec2;
-
-import java.nio.file.Path;
-import java.util.Properties;
 
 /** The showcase film: from the key press to the exported picture. */
 @SuppressWarnings("UnstableApiUsage")

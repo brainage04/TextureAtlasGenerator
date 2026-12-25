@@ -1,20 +1,17 @@
 package io.github.brainage04.textureatlasgenerator;
 
 import com.mojang.blaze3d.platform.InputConstants;
-
 import io.github.brainage04.minecraftmodconventions.ClientGameTestMouse;
 import io.github.brainage04.minecraftmodconventions.GalleryView;
 import io.github.brainage04.minecraftmodconventions.NaturalGallery;
 import io.github.brainage04.textureatlasgenerator.atlas.AtlasExporter;
 import io.github.brainage04.textureatlasgenerator.atlas.EnumAtlasKind;
 import io.github.brainage04.textureatlasgenerator.screen.TextureAtlasScreen;
-
+import java.util.List;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.CameraType;
 import net.minecraft.world.Difficulty;
-
-import java.util.List;
 
 /** Takes two store pictures of each atlas: all of its items, and a search. */
 @SuppressWarnings("UnstableApiUsage") // Fabric marks its client GameTest API experimental
@@ -41,7 +38,8 @@ public final class TextureAtlasGallery implements FabricClientGameTest {
 
     @Override
     public void runTest(final ClientGameTestContext context) {
-        NaturalGallery.run(context, Difficulty.PEACEFUL, _ -> VALLEY, TextureAtlasGallery::takePictures);
+        NaturalGallery.run(
+                context, Difficulty.PEACEFUL, _ -> VALLEY, TextureAtlasGallery::takePictures);
     }
 
     private static void takePictures(final NaturalGallery gallery) {
