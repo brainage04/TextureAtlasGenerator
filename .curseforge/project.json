@@ -1,0 +1,34 @@
+{
+  "gallery": [
+    {
+      "path": "gallery/01-every-item.jpg",
+      "title": "Every vanilla item in one atlas",
+      "description": "Every vanilla item in one atlas"
+    },
+    {
+      "path": "gallery/02-search.jpg",
+      "title": "Search the vanilla items",
+      "description": "Search the vanilla items"
+    },
+    {
+      "path": "gallery/03-every-skyblock-item.jpg",
+      "title": "Every Hypixel SkyBlock head",
+      "description": "Every Hypixel SkyBlock head"
+    },
+    {
+      "path": "gallery/04-skyblock-search.jpg",
+      "title": "Search the SkyBlock items",
+      "description": "Search the SkyBlock items"
+    },
+    {
+      "path": "gallery/05-every-bazaar-item.jpg",
+      "title": "The items of the SkyBlock Bazaar",
+      "description": "The items of the SkyBlock Bazaar"
+    },
+    {
+      "path": "gallery/06-bazaar-search.jpg",
+      "title": "Search the Bazaar items",
+      "description": "Search the Bazaar items"
+    }
+  ]
+}
