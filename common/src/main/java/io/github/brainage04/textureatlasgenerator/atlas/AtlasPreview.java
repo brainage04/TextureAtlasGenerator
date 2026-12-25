@@ -83,13 +83,16 @@ public final class AtlasPreview implements AutoCloseable {
                 || AtlasExporter.isExporting()) {
             return;
         }
-        final int cellPixels = this.cellPixels();
-        final boolean current =
-                this.renderedGeneration == this.generation && this.renderedPixels == cellPixels;
-        if (current && Arrays.stream(this.wanted).allMatch(this.slots::containsKey)) {
-            return;
+        if (!this.isReady()) {
+            this.render(this.wanted.clone(), this.cellPixels());
         }
-        this.render(this.wanted.clone(), cellPixels);
+    }
+
+    /** Whether every item in view is drawn at its current size. */
+    public boolean isReady() {
+        return this.renderedGeneration == this.generation
+                && this.renderedPixels == this.cellPixels()
+                && Arrays.stream(this.wanted).allMatch(this.slots::containsKey);
     }
 
     private int cellPixels() {

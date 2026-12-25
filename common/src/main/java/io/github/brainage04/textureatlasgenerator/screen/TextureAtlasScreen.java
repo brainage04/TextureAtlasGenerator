@@ -93,6 +93,10 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
         this.parent = parent;
     }
 
+    public boolean isPreviewReady() {
+        return this.preview != null && this.preview.isReady();
+    }
+
     public void setSelection(final EnumAtlasKind kind, final int requestedPixelSize) {
         this.selectedKind = kind;
         this.setPixelSize(requestedPixelSize);
