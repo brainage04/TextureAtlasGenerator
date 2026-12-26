@@ -23,8 +23,7 @@ TextureAtlasGenerator is a client-side Fabric and NeoForge mod for Minecraft 26.
 
 ## Commands/Keybinds
 
-- `G` - opens the generator screen
-- `/atlas` - opens the generator screen, which Fabric also opens through the optional [Mod Menu](https://modrinth.com/mod/modmenu)
+- `/atlas`, `F7` - opens the generator screen, which Fabric also opens through the optional [Mod Menu](https://modrinth.com/mod/modmenu)
 - `/atlas <pixels>` - exports the vanilla atlas
 - `/atlas vanilla [<pixels>]` - exports the vanilla atlas
 - `/atlas skyblock-all [<pixels>]` - exports all legacy SkyBlock player heads

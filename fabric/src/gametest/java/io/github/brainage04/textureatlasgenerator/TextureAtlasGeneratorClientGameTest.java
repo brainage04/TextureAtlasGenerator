@@ -86,7 +86,7 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
                     }
                 });
         ClientGameTestServers.assertClientWorldAndPlayerAvailable(context);
-        context.getInput().pressKey(InputConstants.KEY_G);
+        context.getInput().pressKey(InputConstants.KEY_F7);
         context.waitForScreen(TextureAtlasScreen.class);
         verifySizeControls(context);
         verifyReopenedPreview(context);

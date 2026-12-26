@@ -15,7 +15,7 @@ public final class AtlasKey {
             new KeyMapping(
                     "key.textureatlasgenerator.open_screen",
                     InputConstants.Type.KEYBOARD,
-                    InputConstants.KEY_G,
+                    InputConstants.KEY_F7,
                     CATEGORY);
 
     private AtlasKey() {}
