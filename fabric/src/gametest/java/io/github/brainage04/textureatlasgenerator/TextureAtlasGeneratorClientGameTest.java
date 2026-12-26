@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.InputConstants;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestServers;
+import io.github.brainage04.minecraftmodconventions.GameTestRecorderEnvironment;
 import io.github.brainage04.minecraftmodconventions.UiChecks;
 import io.github.brainage04.textureatlasgenerator.atlas.AtlasCatalog;
 import io.github.brainage04.textureatlasgenerator.atlas.AtlasExporter;
@@ -56,7 +57,10 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
 
     @Override
     public void runTest(final ClientGameTestContext context) {
-        titleScreenAsksForAWorld(context);
+        final boolean film = GameTestRecorderEnvironment.isFilm();
+        if (!film) {
+            titleScreenAsksForAWorld(context);
+        }
         final Properties serverProperties =
                 TextureAtlasShowcase.serverProperties(ClientGameTestServers.flatServerProperties());
         ClientGameTestServers.withDedicatedServer(
@@ -66,8 +70,11 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
                 server -> {
                     try {
                         cleanupOutputs(context);
-                        TextureAtlasShowcase.film(context);
-                        this.runConnectedTest(context);
+                        if (film) {
+                            TextureAtlasShowcase.film(context);
+                        } else {
+                            this.runConnectedTest(context);
+                        }
                     } finally {
                         cleanupOutputs(context);
                     }
