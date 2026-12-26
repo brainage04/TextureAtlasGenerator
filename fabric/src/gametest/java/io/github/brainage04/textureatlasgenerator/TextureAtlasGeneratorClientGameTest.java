@@ -369,15 +369,18 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
 
         runChatCommand(context, command);
         context.waitForScreen(TextureAtlasScreen.class);
-        context.waitFor(client -> AtlasExporter.isExporting(), 100);
-        context.runOnClient(
+        // In one client task: between two, a small export can end.
+        context.waitFor(
                 client -> {
-                    if (AtlasExporter.isExporting()
-                            && AtlasExporter.start(
-                                    client, kind, PIXEL_SIZE, new IgnoringListener())) {
+                    if (!AtlasExporter.isExporting()) {
+                        return false;
+                    }
+                    if (AtlasExporter.start(client, kind, PIXEL_SIZE, new IgnoringListener())) {
                         throw new AssertionError("A second export started beside the first");
                     }
-                });
+                    return true;
+                },
+                100);
         context.takeScreenshot("texture-atlas-" + kind.fileStem() + "-exporting");
         context.waitFor(
                 client ->
