@@ -190,11 +190,13 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
                                     .findFirst()
                                     .orElseThrow();
                     for (String invalid : List.of("", "0", "1025", "-1", "abc")) {
+                        // film-setting: a test after the film
                         size.setValue(invalid);
                         if (export.active) {
                             throw new AssertionError("Export enabled for invalid size " + invalid);
                         }
                     }
+                    // film-setting: a test after the film
                     size.setValue("13");
                     if (!export.active) {
                         throw new AssertionError(
@@ -223,6 +225,7 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
                                                             .equals("Search atlas items"))
                                     .findFirst()
                                     .orElseThrow();
+                    // film-setting: a test after the film
                     search.setValue("diamond");
                     client.gui.setScreen(new Screen(Component.literal("Child screen")) {});
                     client.gui.setScreen(screen);
