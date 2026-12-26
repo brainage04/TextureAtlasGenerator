@@ -354,10 +354,15 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
                 command + " renders the atlas and shows its progress");
         final List<Path> outputs =
                 outputs(context, AtlasExporter.fileBase(kind, PIXEL_SIZE), EXTENSIONS);
+        final Path stalePage =
+                outputs.getFirst()
+                        .resolveSibling(AtlasExporter.fileBase(kind, PIXEL_SIZE) + "_2.webp");
         try {
             for (Path output : outputs) {
                 Files.deleteIfExists(output);
             }
+            Files.createDirectories(stalePage.getParent());
+            Files.writeString(stalePage, "");
         } catch (Exception error) {
             throw new AssertionError("Unable to remove previous export", error);
         }
@@ -365,12 +370,23 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
         runChatCommand(context, command);
         context.waitForScreen(TextureAtlasScreen.class);
         context.waitFor(client -> AtlasExporter.isExporting(), 100);
+        context.runOnClient(
+                client -> {
+                    if (AtlasExporter.isExporting()
+                            && AtlasExporter.start(
+                                    client, kind, PIXEL_SIZE, new IgnoringListener())) {
+                        throw new AssertionError("A second export started beside the first");
+                    }
+                });
         context.takeScreenshot("texture-atlas-" + kind.fileStem() + "-exporting");
         context.waitFor(
                 client ->
                         !AtlasExporter.isExporting()
                                 && outputs.stream().allMatch(Files::isRegularFile),
                 timeoutTicks);
+        if (Files.exists(stalePage)) {
+            throw new AssertionError("A page of an earlier, larger export was left behind");
+        }
 
         ClientGameTestRecorder.showStep(
                 context,
@@ -623,5 +639,16 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
                         throw new AssertionError("Unable to clean atlas GameTest output", error);
                     }
                 });
+    }
+
+    private static final class IgnoringListener implements AtlasExporter.IListener {
+        @Override
+        public void onProgress(final AtlasExporter.Progress progress) {}
+
+        @Override
+        public void onSuccess(final AtlasExporter.Result result) {}
+
+        @Override
+        public void onFailure(final Throwable error) {}
     }
 }
