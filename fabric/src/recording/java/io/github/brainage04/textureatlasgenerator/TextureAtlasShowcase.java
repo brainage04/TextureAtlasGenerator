@@ -5,6 +5,7 @@ import io.github.brainage04.minecraftmodconventions.ClientGameTestCommands;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestMouse;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestRecorder;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestStages;
+import io.github.brainage04.minecraftmodconventions.ClientGameTestTyping;
 import io.github.brainage04.minecraftmodconventions.ClientGameTestWaits;
 import io.github.brainage04.minecraftmodconventions.FilmMeasurements;
 import io.github.brainage04.textureatlasgenerator.atlas.AtlasExporter;
@@ -26,7 +27,6 @@ public final class TextureAtlasShowcase {
     private static final int RENDER_DISTANCE = 12;
     private static final int SCROLLS = 10;
     private static final int SCROLL_TICKS = 3;
-    private static final int TYPE_TICKS = 2;
     private static final int SETTLED_TICKS = 40;
     private static final int MENU_OPEN_TICKS = 3;
     private static final int LOOK_TICKS = 25;
@@ -99,10 +99,7 @@ public final class TextureAtlasShowcase {
                 context, centre(context, "Search atlas items"), InputConstants.MOUSE_BUTTON_LEFT);
         ClientGameTestStages.hold(
                 () -> {
-                    for (char letter : "diamond".toCharArray()) {
-                        context.getInput().typeChar(letter);
-                        context.waitTicks(TYPE_TICKS);
-                    }
+                    ClientGameTestTyping.type(context, "diamond");
                     ClientGameTestMouse.glideTo(context, firstItem(context));
                 });
         ClientGameTestStages.endStage(context, "texture_atlas.search");
