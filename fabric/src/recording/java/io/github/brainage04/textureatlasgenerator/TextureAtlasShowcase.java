@@ -25,6 +25,7 @@ public final class TextureAtlasShowcase {
     private static final int SIZE_CLICKS =
             Integer.numberOfTrailingZeros(AtlasExporter.DEFAULT_PIXEL_SIZE / PIXEL_SIZE);
     private static final int RENDER_DISTANCE = 12;
+    private static final int GUI_SCALE = 2;
     private static final int SCROLLS = 10;
     private static final int SCROLL_TICKS = 3;
     private static final int SETTLED_TICKS = 40;
@@ -67,8 +68,12 @@ public final class TextureAtlasShowcase {
     public static void film(final ClientGameTestContext context) {
         ClientGameTestStages.allowSettingForTake(
                 context, "renderDistance", "the ground must reach the edge of the picture");
+        ClientGameTestStages.allowSettingForTake(
+                context, "guiScale", "The mod's screen fits between the film's panels");
         context.runOnClient(
                 client -> {
+                    client.options.guiScale().set(GUI_SCALE);
+                    client.resizeGui();
                     client.options.renderDistance().set(RENDER_DISTANCE);
                     // The server sends chunks only out to the distance the client last told it.
                     client.options.broadcastOptions();
