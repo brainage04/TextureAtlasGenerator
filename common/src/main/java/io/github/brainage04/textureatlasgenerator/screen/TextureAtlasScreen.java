@@ -12,6 +12,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -62,7 +63,6 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
     private static final int PROGRESS_FILL_COLOR = 0xFF4CAF50;
     private static final int ERROR_TEXT_COLOR = 0xFFFF7070;
     private static final int STATUS_TEXT_COLOR = 0xFFB0B0B0;
-    private static final int CHAT_ERROR_COLOR = 0xFF7070;
 
     private final Screen parent;
 
@@ -573,14 +573,15 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
         }
         result.mappings().forEach(path -> links.add(openFileLink(path)));
         final MutableComponent message =
-                Component.literal("[TextureAtlasGenerator] Saved " + result.summary() + ": ");
+                Component.literal("Saved " + result.summary() + ": ")
+                        .withStyle(ChatFormatting.GREEN);
         for (int index = 0; index < links.size(); index++) {
             if (index > 0) {
                 message.append(Component.literal(index == links.size() - 1 ? " and " : ", "));
             }
             message.append(links.get(index));
         }
-        return message;
+        return labelled(message);
     }
 
     public static void announceFailure(final Throwable error) {
@@ -589,9 +590,17 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
                 .hud
                 .getChat()
                 .addClientSystemMessage(
-                        Component.literal(
-                                        "[TextureAtlasGenerator] Export failed: " + describe(error))
-                                .withStyle(style -> style.withColor(CHAT_ERROR_COLOR)));
+                        labelled(
+                                Component.literal("Export failed: " + describe(error))
+                                        .withStyle(ChatFormatting.RED)));
+    }
+
+    private static Component labelled(final Component message) {
+        return Component.empty()
+                .append(
+                        Component.literal("[TextureAtlasGenerator] ")
+                                .withStyle(ChatFormatting.GRAY))
+                .append(message);
     }
 
     private static Component openFileLink(final Path path) {
@@ -602,7 +611,8 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
         return Component.literal(text)
                 .withStyle(
                         style ->
-                                style.withUnderlined(true)
+                                style.withColor(ChatFormatting.AQUA)
+                                        .withUnderlined(true)
                                         .withClickEvent(new ClickEvent.OpenFile(path)));
     }
 
