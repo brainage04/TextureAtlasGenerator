@@ -200,11 +200,13 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
                                     .findFirst()
                                     .orElseThrow();
                     for (String invalid : List.of("", "0", "1025", "-1", "abc")) {
+                        // film-setting: Check each invalid value before recording starts.
                         size.setValue(invalid);
                         if (export.active) {
                             throw new AssertionError("Export enabled for invalid size " + invalid);
                         }
                     }
+                    // film-setting: Check recovery from invalid input before recording.
                     size.setValue("13");
                     if (!export.active) {
                         throw new AssertionError(
@@ -233,6 +235,7 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
                                                             .equals("Search atlas items"))
                                     .findFirst()
                                     .orElseThrow();
+                    // film-setting: Seed the search before reopening the unrecorded preview.
                     search.setValue("diamond");
                     client.gui.setScreen(new Screen(Component.literal("Child screen")) {});
                     client.gui.setScreen(screen);
