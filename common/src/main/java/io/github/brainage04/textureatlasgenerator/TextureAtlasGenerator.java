@@ -14,7 +14,7 @@ public final class TextureAtlasGenerator {
 
     public static void initialize() {
         initialized = true;
-        LOGGER.info("{} client initialised.", MOD_NAME);
+        LOGGER.info("{} client initialized.", MOD_NAME);
     }
 
     /** {@code 1 item}, {@code 2 items}. */

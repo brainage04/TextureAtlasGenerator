@@ -317,7 +317,7 @@ public final class GlintExporter {
         json.addProperty(
                 "usage",
                 "Draw over an icon with mix-blend-mode: plus-lighter, masked by the icon's alpha "
-                        + "(see the .css file). Each pixel's colour times its alpha is what Minecraft adds to the icon.");
+                        + "(see the .css file). Each pixel's color times its alpha is what Minecraft adds to the icon.");
         final JsonObject source = new JsonObject();
         // The version the glint was cut from, not the running game's:
         // SharedConstants.getCurrentVersion().name() is
