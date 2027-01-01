@@ -1,0 +1,10 @@
+{
+  "blockers": [],
+  "resolvedFindings": [
+    {
+      "issue": "The fixed/config-0 PNG was absent; only its JSON metadata remained.",
+      "evidence": "atlas3/textureatlasgenerator/examples/vanilla_items_256x256.png survives and hashes to c9baa75bac9a498b4d3a5be106ca75163e4d3e33aaa599618f7aba4485cdd681, exactly the recorded source hash of the missing fixed export. Its metadata is byte-identical to fixed/config-0 metadata.",
+      "resolution": "Saved that verified unmodified raw export under atlas4/raw-export. All required native 256x256 cells are present; no regeneration was necessary."
+    }
+  ]
+}

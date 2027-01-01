@@ -1,0 +1,37 @@
+{
+  "entries": [
+    {
+      "project": "TextureAtlasGenerator",
+      "label": "Modern textures — 16 common blocks in a 4x4 grid",
+      "path": "icon.png",
+      "method": "Unmasked 1:1 paste of native 256x256 RGBA cells from the fixed TextureAtlasGenerator export. No resizing, recoloring, compositing mask, or resampling; 1024x1024, 4x4 grid.",
+      "source": "atlas4/raw-export/vanilla_items_256x256.png",
+      "notes": "Order: grass block, dirt, stone, cobblestone, oak planks, oak log, oak leaves, glass, sand, gravel, bricks, bookshelf, crafting table, furnace, chest, obsidian. All 16 saved icon cells and separately saved cells are byte-identical to their source export rectangles; see icon-proof.json. Icon SHA256 07d54e88ff01ebf37e0a15da57e811de26c00aa87341fdcef2607fc3b5b6e838."
+    },
+    {
+      "project": "TextureAtlasGenerator",
+      "label": "Raw fixed native 256px export used by matching-block icon",
+      "path": "atlas4/raw-export/vanilla_items_256x256.png",
+      "method": "Unmodified file copy of the surviving examples export, hash-verified against the recorded fixed/config-0 export; JSON copied directly from fixed/config-0.",
+      "source": "atlas3/textureatlasgenerator/examples/vanilla_items_256x256.png",
+      "notes": "The original fixed/config-0 PNG is no longer present, but this archived raw copy is identical to its recorded SHA256 c9baa75bac9a498b4d3a5be106ca75163e4d3e33aaa599618f7aba4485cdd681. 8192x12288, 1536 mapped items, all 16 required cells present. No regeneration needed. Exact provenance in atlas4/source-provenance.json."
+    }
+  ],
+  "modernIds": [
+    "minecraft:grass_block", "minecraft:dirt", "minecraft:stone", "minecraft:cobblestone",
+    "minecraft:oak_planks", "minecraft:oak_log", "minecraft:oak_leaves", "minecraft:glass",
+    "minecraft:sand", "minecraft:gravel", "minecraft:bricks", "minecraft:bookshelf",
+    "minecraft:crafting_table", "minecraft:furnace", "minecraft:chest", "minecraft:obsidian"
+  ],
+  "reproduce": {
+    "command": "python3 docs/icon/provenance/compose.py (Pillow 12.3.0), after restoring raw-export/vanilla_items_256x256.png",
+    "inputs": "The script reopens the saved icon and each cell PNG and compares decoded RGBA bytes with the raw export."
+  },
+  "reports": {
+    "perCellProof": "icon-proof.json",
+    "rawExportProvenance": "source-provenance.json",
+    "verification": "verification-run.json",
+    "blockers": "blockers.json",
+    "cleanup": "cleanup-report.json"
+  }
+}

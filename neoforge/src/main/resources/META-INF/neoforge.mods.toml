@@ -1,0 +1,27 @@
+modLoader="javafml"
+loaderVersion="[11,)"
+license="MIT"
+issueTrackerURL="https://github.com/brainage04/TextureAtlasGenerator/issues"
+
+[[mods]]
+modId="textureatlasgenerator"
+version="${version}"
+displayName="TextureAtlasGenerator"
+description='''Exports vanilla and Hypixel SkyBlock item texture atlases'''
+authors="brainage04"
+displayURL="https://github.com/brainage04/TextureAtlasGenerator"
+iconFile="assets/textureatlasgenerator/icon.png"
+
+[[dependencies.textureatlasgenerator]]
+modId="neoforge"
+type="required"
+versionRange="[26.3.0.99,)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.textureatlasgenerator]]
+modId="minecraft"
+type="required"
+versionRange="${minecraft_version_range}"
+ordering="NONE"
+side="CLIENT"
