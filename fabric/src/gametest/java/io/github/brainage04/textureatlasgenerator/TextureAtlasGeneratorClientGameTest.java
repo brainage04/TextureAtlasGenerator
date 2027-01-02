@@ -32,7 +32,7 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -166,7 +166,7 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
                 context,
                 "texture_atlas.hypixel_skyblock_bazaar_items.catalog",
                 "Hypixel SkyBlock Bazaar catalog",
-                "The 351-item Bazaar catalog is available for preview; its remote player-head export is intentionally not recorded");
+                "The Bazaar catalog is available for preview; its remote player-head export is intentionally not recorded");
         openScreen(context, EnumAtlasKind.SKYBLOCK_BAZAAR);
         context.waitForScreen(TextureAtlasScreen.class);
         context.waitTicks(50);
@@ -219,7 +219,11 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
         final Identifier preview =
                 Identifier.fromNamespaceAndPath(TextureAtlasGenerator.MOD_ID, "atlas_preview");
         context.waitFor(
-                client -> client.getTextureManager().getTexture(preview) instanceof DynamicTexture,
+                client ->
+                        client.getTextureManager().getTexture(preview)
+                                        instanceof TextureResources resources
+                                && "TextureAtlasGenerator preview"
+                                        .equals(resources.texture().getLabel()),
                 200);
         context.runOnClient(
                 client -> {
@@ -256,7 +260,11 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
                     }
                 });
         context.waitFor(
-                client -> client.getTextureManager().getTexture(preview) instanceof DynamicTexture,
+                client ->
+                        client.getTextureManager().getTexture(preview)
+                                        instanceof TextureResources resources
+                                && "TextureAtlasGenerator preview"
+                                        .equals(resources.texture().getLabel()),
                 200);
     }
 

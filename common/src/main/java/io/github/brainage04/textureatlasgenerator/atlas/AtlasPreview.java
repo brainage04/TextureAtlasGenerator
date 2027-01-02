@@ -1,6 +1,7 @@
 package io.github.brainage04.textureatlasgenerator.atlas;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.systems.RenderSystem;
 import io.github.brainage04.textureatlasgenerator.TextureAtlasGenerator;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -9,7 +10,8 @@ import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.ItemStack;
 
@@ -34,7 +36,7 @@ public final class AtlasPreview implements AutoCloseable {
 
     private boolean rendering;
     private boolean failed;
-    private DynamicTexture texture;
+    private TextureResources texture;
     private int textureSide;
     private int renderedGeneration = -1;
     private int renderedPixels;
@@ -243,26 +245,35 @@ public final class AtlasPreview implements AutoCloseable {
     private void upload(
             final int[] indices, final int cellPixels, final int columns, final byte[] rgba) {
         final int side = columns * cellPixels;
-        final NativeImage image = new NativeImage(side, side, false);
-        for (int y = 0, at = 0; y < side; y++) {
-            for (int x = 0; x < side; x++, at += Integer.BYTES) {
-                image.setPixel(
-                        x,
-                        y,
-                        (rgba[at + AtlasImage.ALPHA_OFFSET] & AtlasImage.BYTE_MASK)
-                                        << AtlasImage.ALPHA_SHIFT
-                                | (rgba[at] & AtlasImage.BYTE_MASK) << AtlasImage.RED_SHIFT
-                                | (rgba[at + 1] & AtlasImage.BYTE_MASK) << AtlasImage.GREEN_SHIFT
-                                | (rgba[at + 2] & AtlasImage.BYTE_MASK));
+        try (NativeImage image = new NativeImage(side, side, false)) {
+            for (int y = 0, at = 0; y < side; y++) {
+                for (int x = 0; x < side; x++, at += Integer.BYTES) {
+                    image.setPixel(
+                            x,
+                            y,
+                            (rgba[at + AtlasImage.ALPHA_OFFSET] & AtlasImage.BYTE_MASK)
+                                            << AtlasImage.ALPHA_SHIFT
+                                    | (rgba[at] & AtlasImage.BYTE_MASK) << AtlasImage.RED_SHIFT
+                                    | (rgba[at + 1] & AtlasImage.BYTE_MASK)
+                                            << AtlasImage.GREEN_SHIFT
+                                    | (rgba[at + 2] & AtlasImage.BYTE_MASK));
+                }
             }
-        }
-        if (this.texture != null && this.textureSide == side) {
-            this.texture.setPixels(image);
-            this.texture.upload();
-        } else {
-            this.texture = new DynamicTexture(() -> "TextureAtlasGenerator preview", image);
-            this.client.getTextureManager().register(TEXTURE, this.texture);
-            this.textureSide = side;
+            if (this.texture != null && this.textureSide == side) {
+                image.writeToGpuTexture(
+                        RenderSystem.getDevice().createCommandEncoder(), this.texture.texture());
+            } else {
+                if (this.texture != null) {
+                    this.client.getTextureManager().release(TEXTURE);
+                    this.texture.close();
+                }
+                this.texture =
+                        TextureResources.from2dImage(() -> "TextureAtlasGenerator preview", image);
+                this.client
+                        .getTextureManager()
+                        .registerProvider(TEXTURE, new ExternalTextureProvider(this.texture));
+                this.textureSide = side;
+            }
         }
         this.slots.clear();
         for (int slot = 0; slot < indices.length; slot++) {
@@ -287,6 +298,7 @@ public final class AtlasPreview implements AutoCloseable {
         this.closed = true;
         if (this.texture != null) {
             this.client.getTextureManager().release(TEXTURE);
+            this.texture.close();
             this.texture = null;
         }
     }
