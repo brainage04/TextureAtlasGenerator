@@ -267,7 +267,7 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
                 glint
                         ? GlintExporter.FILE_STEM + "_1x1"
                         : AtlasExporter.fileBase(EnumAtlasKind.VANILLA, 1);
-        final Path blockedCss = directory.resolve(base + ".css.tmp");
+        final Path blockedCss = directory.resolve(base + ".css");
         final AtomicReference<Throwable> failure = new AtomicReference<>();
         try {
             Files.createDirectory(blockedCss);
@@ -303,19 +303,16 @@ public final class TextureAtlasGeneratorClientGameTest implements FabricClientGa
             if (!(failure.get() instanceof java.io.IOException)) {
                 throw new AssertionError("Expected an I/O failure", failure.get());
             }
-            for (String suffix :
-                    List.of(
-                            ".json.tmp",
-                            ".txt.tmp",
-                            ".css.tmp",
-                            ".webp.tmp",
-                            ".tmp.webp",
-                            ".webp",
-                            ".json",
-                            ".txt",
-                            ".css")) {
-                if (Files.exists(directory.resolve(base + suffix))) {
-                    throw new AssertionError("Failed export left " + base + suffix);
+            if (!Files.isDirectory(blockedCss)) {
+                throw new AssertionError("Failed export removed the existing CSS directory");
+            }
+            try (var paths = Files.list(directory)) {
+                for (Path path : paths.toList()) {
+                    final String name = path.getFileName().toString();
+                    if (!path.equals(blockedCss)
+                            && (name.startsWith(base + ".") || name.startsWith("." + base + "-"))) {
+                        throw new AssertionError("Failed export left " + name);
+                    }
                 }
             }
         } catch (java.io.IOException error) {

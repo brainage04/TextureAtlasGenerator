@@ -14,7 +14,7 @@ texture-atlases/<atlas>_<size>x<size>.css
 
 Images are lossless WebP, written by the mod's own encoder. A page is written as PNG instead only if the Java heap cannot hold it for encoding; its JSON then records why in `formatNote`.
 
-If writing a mapping fails, the export removes its temporary mapping and image files.
+Images and mappings are prepared together. If a file cannot be installed, the exporter rolls back the files already replaced and removes its temporary outputs. If the filesystem also prevents restoration, the remaining backups are kept in a hidden directory alongside the export.
 
 Every entry has a unique `name`:
 
