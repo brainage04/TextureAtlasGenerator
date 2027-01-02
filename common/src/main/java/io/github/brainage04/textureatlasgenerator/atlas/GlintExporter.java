@@ -7,7 +7,6 @@ import com.mojang.blaze3d.platform.NativeImage;
 import io.github.brainage04.textureatlasgenerator.image.WebPWriter;
 import java.io.IOException;
 import java.io.InputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -142,13 +141,12 @@ public final class GlintExporter {
         Util.backgroundExecutor()
                 .execute(
                         () -> {
-                            final Path temporary = directory.resolve(fileBase + ".tmp.webp");
-                            try {
+                            try (ExportFiles files = new ExportFiles(directory, fileBase)) {
                                 final AtlasExporter.Result result =
                                         exporter.write(
                                                 directory,
                                                 fileBase,
-                                                temporary,
+                                                files,
                                                 completed ->
                                                         client.schedule(
                                                                 () ->
@@ -167,7 +165,6 @@ public final class GlintExporter {
                                             listener.onSuccess(result);
                                         });
                             } catch (Throwable error) {
-                                AtlasExporter.deleteQuietly(temporary);
                                 client.schedule(
                                         () -> {
                                             AtlasExporter.release();
@@ -181,10 +178,11 @@ public final class GlintExporter {
     private AtlasExporter.Result write(
             final Path directory,
             final String fileBase,
-            final Path temporary,
+            final ExportFiles files,
             final IntConsumer progress)
             throws IOException {
-        Files.createDirectories(directory);
+        final String imageName = fileBase + ".webp";
+        final Path temporary = files.stage(imageName);
         final int[] frame = new int[this.pixelSize * this.pixelSize];
         try (WebPWriter.Animation animation =
                 new WebPWriter.Animation(temporary, this.pixelSize, this.pixelSize, 0)) {
@@ -197,7 +195,6 @@ public final class GlintExporter {
             }
         }
 
-        final String imageName = fileBase + ".webp";
         final Path image = directory.resolve(imageName);
         final Map<String, String> texts = new LinkedHashMap<>();
         texts.put(
@@ -209,8 +206,7 @@ public final class GlintExporter {
                                 .toJson(this.description(imageName))
                         + '\n');
         texts.put(fileBase + ".css", this.css(imageName));
-        final List<Path> written =
-                AtlasExporter.publish(directory, List.of(temporary), List.of(image), texts);
+        final List<Path> written = files.publish(texts);
         return new AtlasExporter.Result(
                 "the "
                         + (FRAMES * FRAME_MILLIS / MILLIS_PER_SECOND)

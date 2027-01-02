@@ -3,10 +3,9 @@ package io.github.brainage04.textureatlasgenerator.atlas;
 import com.google.gson.JsonObject;
 import io.github.brainage04.textureatlasgenerator.TextureAtlasGenerator;
 import java.io.IOException;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -48,7 +47,7 @@ public final class AtlasExporter {
     private final String fileBase;
     private final AtlasImage.Choice format;
     private final List<ItemStack> stacks;
-    private final List<Path> temporaryImages = new ArrayList<>();
+    private ExportFiles files;
 
     private int pageIndex;
     private AtlasLayout.Page page;
@@ -166,7 +165,7 @@ public final class AtlasExporter {
                                                         })));
     }
 
-    private void deleteStaleImages(final List<String> current) throws IOException {
+    private void deleteStaleImages(final List<String> current) {
         final Pattern ours =
                 Pattern.compile(
                         Pattern.quote(this.fileBase)
@@ -179,10 +178,15 @@ public final class AtlasExporter {
         try (Stream<Path> files = Files.list(this.outputDirectory)) {
             for (Path file : files.toList()) {
                 final String name = file.getFileName().toString();
-                if (ours.matcher(name).matches() && !current.contains(name)) {
-                    Files.deleteIfExists(file);
+                if (ours.matcher(name).matches()
+                        && !current.contains(name)
+                        && Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
+                    ExportFiles.deleteQuietly(file);
                 }
             }
+        } catch (IOException | java.io.UncheckedIOException error) {
+            TextureAtlasGenerator.LOGGER.warn(
+                    "Could not list obsolete pages in {}", this.outputDirectory, error);
         }
     }
 
@@ -197,12 +201,13 @@ public final class AtlasExporter {
                 Math.min(this.page.columns(), Math.max(1, MAX_TILE_SIZE / this.renderSize));
         this.bandIndex = 0;
         this.tileColumn = 0;
-        Files.createDirectories(this.outputDirectory);
+        if (index == 0) {
+            this.files = new ExportFiles(this.outputDirectory, this.fileBase);
+        }
         final String name =
                 this.layout.imageFileName(this.fileBase, index, this.format.format().extension());
-        final Path temporary = this.outputDirectory.resolve(name + ".tmp");
-        this.temporaryImages.add(temporary);
-        this.image = AtlasImage.open(this.format.format(), temporary, this.side, this.side);
+        this.image =
+                AtlasImage.open(this.format.format(), this.files.stage(name), this.side, this.side);
         this.band =
                 new byte
                         [Math.multiplyExact(
@@ -355,12 +360,7 @@ public final class AtlasExporter {
                                         imageNames.stream()
                                                 .map(this.outputDirectory::resolve)
                                                 .toList();
-                                final List<Path> written =
-                                        publish(
-                                                this.outputDirectory,
-                                                this.temporaryImages,
-                                                images,
-                                                texts);
+                                final List<Path> written = this.files.publish(texts);
                                 this.deleteStaleImages(imageNames);
                                 final int pageSide =
                                         this.layout.pages().getFirst().side(this.pixelSize);
@@ -397,47 +397,6 @@ public final class AtlasExporter {
         }
     }
 
-    /**
-     * Replaces an export's files only once every new one is written, and returns the paths of
-     * {@code texts}, a map from file name to contents.
-     */
-    static List<Path> publish(
-            final Path directory,
-            final List<Path> temporaryImages,
-            final List<Path> images,
-            final Map<String, String> texts)
-            throws IOException {
-        final Map<Path, Path> written = new LinkedHashMap<>();
-        try {
-            for (Map.Entry<String, String> text : texts.entrySet()) {
-                final Path temporary = directory.resolve(text.getKey() + ".tmp");
-                written.put(temporary, directory.resolve(text.getKey()));
-                Files.writeString(temporary, text.getValue());
-            }
-            for (int index = 0; index < images.size(); index++) {
-                replace(temporaryImages.get(index), images.get(index));
-            }
-            for (Map.Entry<Path, Path> text : written.entrySet()) {
-                replace(text.getKey(), text.getValue());
-            }
-            return List.copyOf(written.values());
-        } finally {
-            written.keySet().forEach(AtlasExporter::deleteQuietly);
-        }
-    }
-
-    private static void replace(final Path source, final Path destination) throws IOException {
-        try {
-            Files.move(
-                    source,
-                    destination,
-                    StandardCopyOption.ATOMIC_MOVE,
-                    StandardCopyOption.REPLACE_EXISTING);
-        } catch (AtomicMoveNotSupportedException ignored) {
-            Files.move(source, destination, StandardCopyOption.REPLACE_EXISTING);
-        }
-    }
-
     private void run(final IStep step) {
         if (this.finished) {
             return;
@@ -453,7 +412,6 @@ public final class AtlasExporter {
         if (this.image != null) {
             this.image.abort();
         }
-        this.temporaryImages.forEach(AtlasExporter::deleteQuietly);
         this.finish(null, error);
     }
 
@@ -463,6 +421,9 @@ public final class AtlasExporter {
         }
         this.finished = true;
         this.band = null;
+        if (this.files != null) {
+            this.files.close();
+        }
         release();
         if (error != null) {
             this.listener.onFailure(error);
@@ -474,14 +435,6 @@ public final class AtlasExporter {
     private void progress(
             final EnumStage stage, final long completed, final long total, final String message) {
         this.listener.onProgress(new Progress(stage, completed, total, message));
-    }
-
-    static void deleteQuietly(final Path path) {
-        try {
-            Files.deleteIfExists(path);
-        } catch (IOException error) {
-            TextureAtlasGenerator.LOGGER.warn("Could not delete {}", path, error);
-        }
     }
 
     @FunctionalInterface
