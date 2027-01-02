@@ -207,12 +207,8 @@ final class AtlasItemRenderer {
         try {
             RenderSystem.getDevice()
                     .createCommandEncoder()
-                    .copyTextureToBuffer(
-                            target.getColorTexture(),
-                            buffer,
-                            0,
-                            () -> finishCapture(target, buffer, consumer),
-                            0);
+                    .copyTextureToBuffer(target.getColorTexture(), buffer, 0, 0);
+            RenderSystem.queueFencedTask(() -> finishCapture(target, buffer, consumer));
         } catch (Throwable error) {
             buffer.close();
             target.destroyBuffers();

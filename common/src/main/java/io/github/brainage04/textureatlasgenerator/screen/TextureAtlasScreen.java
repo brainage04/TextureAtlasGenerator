@@ -164,11 +164,8 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
                                 Component.literal("Pixel size")) {
                             @Override
                             public void extractWidgetRenderState(
-                                    final GuiGraphicsExtractor graphics,
-                                    final int mouseX,
-                                    final int mouseY,
-                                    final float delta) {
-                                super.extractWidgetRenderState(graphics, mouseX, mouseY, delta);
+                                    final GuiGraphicsExtractor graphics) {
+                                super.extractWidgetRenderState(graphics);
                                 graphics.text(
                                         TextureAtlasScreen.this.font,
                                         "px",
@@ -367,17 +364,13 @@ public final class TextureAtlasScreen extends Screen implements AtlasExporter.IL
     }
 
     @Override
-    public void extractRenderState(
-            final GuiGraphicsExtractor graphics,
-            final int mouseX,
-            final int mouseY,
-            final float delta) {
+    public void extractRenderState(final GuiGraphicsExtractor graphics) {
         this.extractTransparentBackground(graphics);
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.extractRenderState(graphics);
 
         graphics.centeredText(this.font, this.title, this.width / 2, TITLE_TOP, TITLE_COLOR);
 
-        this.renderPreview(graphics, mouseX, mouseY);
+        this.renderPreview(graphics, graphics.mouseX(), graphics.mouseY());
         if (this.progress != null || this.status != CommonComponents.EMPTY) {
             this.renderStatus(graphics);
         }

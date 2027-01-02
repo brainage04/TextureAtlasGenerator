@@ -319,7 +319,7 @@ public final class GlintExporter {
         // SharedConstants.getCurrentVersion().name() is
         // "Development Version" in a Loom dev run, where version.json is absent
         // (DetectedVersion.java:20,46-50).
-        source.addProperty("minecraft", "26.3");
+        source.addProperty("minecraft", "26.4.1");
         source.addProperty("texture", ItemFeatureRenderer.ENCHANTED_GLINT_ITEM.toString());
         source.addProperty("sprite", REFERENCE_SPRITE.toString());
         final JsonArray uv = new JsonArray();
